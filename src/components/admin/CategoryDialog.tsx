@@ -20,6 +20,7 @@ import {
   type CategoryTranslations,
 } from "@/lib/validators/category";
 import { categoryErrorMessageKey, type CategoryPatch } from "./category-api";
+import { autoTranslate, translateErrorKey } from "./translate-api";
 
 export type CategoryDialogHandle = {
   /** New category, optionally already placed below `parentId`. */
@@ -53,6 +54,35 @@ export function CategoryDialog({
   const [translations, setTranslations] = useState<CategoryTranslations>(emptyCategoryTranslations);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [translateMessage, setTranslateMessage] = useState("");
+
+  /** Fills the empty languages from the name, written in any language. */
+  async function translateName() {
+    const source = normalizeCategoryName(name);
+    if (!source || translating) {
+      if (!source) setTranslateMessage(t("admin.translate.emptySource"));
+      return;
+    }
+    setTranslating(true);
+    setTranslateMessage("");
+    const result = await autoTranslate([source]);
+    setTranslating(false);
+    if (!result.ok) {
+      setTranslateMessage(t(translateErrorKey(result.error)));
+      return;
+    }
+    const { detected, translations: translated } = result.value;
+    setTranslations((current) => {
+      const next = { ...current };
+      for (const locale of categoryTranslationLocales) {
+        const value = locale === detected ? source : translated[locale]?.[0] ?? "";
+        if (value && !next[locale]?.trim()) next[locale] = value;
+      }
+      return next;
+    });
+    setTranslateMessage(t("admin.translate.done").replace("{from}", detected ? languages[detected].name : "—"));
+  }
   const { t } = useLocale();
   const editing = editingId ? cats.find((cat) => cat.id === editingId) ?? null : null;
   const candidates = parentCandidates(editingId, cats, compareCategoryNames);
@@ -204,6 +234,21 @@ export function CategoryDialog({
         <fieldset className="category-dialog-translations" disabled={saving}>
           <legend>{t("admin.dialog.translations")}</legend>
           <p className="category-dialog-hint">{t("admin.dialog.translationsHint")}</p>
+          <div className="auto-translate">
+            <p className="auto-translate-hint">{t("admin.translate.categoryHint")}</p>
+            <div className="auto-translate-actions">
+              <button
+                type="button"
+                className="btn btn-light"
+                onClick={() => void translateName()}
+                disabled={translating}
+                aria-busy={translating}
+              >
+                {translating ? t("admin.translate.working") : t("admin.translate.button")}
+              </button>
+            </div>
+            {translateMessage && <p className="auto-translate-status" role="status">{translateMessage}</p>}
+          </div>
           <div className="category-translation-grid">
             {categoryTranslationLocales.map((locale) => (
               <label key={locale} className="category-translation-field">

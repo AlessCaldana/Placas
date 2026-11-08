@@ -3085,3 +3085,40 @@ a.dashboard-task > svg {
     width: 100%;
   }
 }
+
+/* Traducción automática (DeepL) en el formulario de producto y el diálogo de categoría. */
+.auto-translate {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.auto-translate-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auto-translate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.form-card .auto-translate-actions label.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.auto-translate-status {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}

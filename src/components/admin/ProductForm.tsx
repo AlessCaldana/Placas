@@ -13,6 +13,8 @@ import { Icon } from "@/components/ui/Icon";
 import { useLocale } from "@/components/ui/LocaleProvider";
 import { languages as localeLanguages } from "@/components/ui/LocaleSwitcher";
 import { Flag } from "@/components/ui/Flag";
+import { autoTranslate, translateErrorKey } from "./translate-api";
+import type { Locale } from "@/messages";
 import {
   compareCategoryNames,
   emptyCategoryTranslations,
@@ -163,6 +165,60 @@ export function ProductForm({
       delete next[name];
       return next;
     });
+  }
+
+  const [translating, setTranslating] = useState(false);
+  const [overwriteTranslations, setOverwriteTranslations] = useState(false);
+  const [translateMessage, setTranslateMessage] = useState("");
+
+  /**
+   * Fills the other languages from the name and description, written in any
+   * language. If they were not written in Italian, the Italian translation goes
+   * into the main fields (the site's base text) and the original into its tab.
+   */
+  async function translateProduct(form: HTMLFormElement | null) {
+    if (!form || translating) return;
+    const nameInput = form.elements.namedItem("name") as HTMLInputElement | null;
+    const descriptionInput = form.elements.namedItem("description") as HTMLTextAreaElement | null;
+    const sources = [
+      { field: "name" as const, input: nameInput, text: nameInput?.value.trim() ?? "" },
+      { field: "description" as const, input: descriptionInput, text: descriptionInput?.value.trim() ?? "" },
+    ].filter((source) => source.text);
+    if (!sources.length) {
+      setTranslateMessage(t("admin.translate.emptySource"));
+      return;
+    }
+    setTranslating(true);
+    setTranslateMessage("");
+    const result = await autoTranslate(sources.map((source) => source.text));
+    setTranslating(false);
+    if (!result.ok) {
+      setTranslateMessage(t(translateErrorKey(result.error)));
+      return;
+    }
+    const { detected, translations: translated } = result.value;
+    const textFor = (locale: Locale, index: number) =>
+      locale === detected ? sources[index].text : translated[locale]?.[index] ?? "";
+    if (detected && detected !== "it") {
+      sources.forEach((source, index) => {
+        if (source.input) source.input.value = textFor("it", index);
+      });
+      clearFieldError("name");
+    }
+    setTranslations((current) => {
+      const next = { ...current };
+      for (const locale of productTranslationLocales) {
+        const entry = { ...next[locale] };
+        sources.forEach((source, index) => {
+          const value = textFor(locale, index);
+          if (value && (overwriteTranslations || !entry[source.field].trim())) entry[source.field] = value;
+        });
+        next[locale] = entry;
+      }
+      return next;
+    });
+    const from = detected ? localeLanguages[detected].name : "—";
+    setTranslateMessage(t("admin.translate.done").replace("{from}", from));
   }
 
   function updateTranslation(
@@ -630,6 +686,31 @@ export function ProductForm({
           <section className="admin-card form-card" aria-labelledby="product-translations-title">
             <h2 id="product-translations-title">{t("admin.form.translations")}</h2>
             <p>{t("admin.form.translationsHint")}</p>
+            <div className="auto-translate">
+              <p className="auto-translate-hint">{t("admin.translate.hint")}</p>
+              <div className="auto-translate-actions">
+                <button
+                  type="button"
+                  className="btn btn-light"
+                  onClick={(event) => void translateProduct(event.currentTarget.form)}
+                  disabled={translating}
+                  aria-busy={translating}
+                >
+                  {translating ? t("admin.translate.working") : t("admin.translate.button")}
+                </button>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={overwriteTranslations}
+                    onChange={(event) => setOverwriteTranslations(event.target.checked)}
+                  />
+                  <span>{t("admin.translate.overwrite")}</span>
+                </label>
+              </div>
+              {translateMessage && (
+                <p className="auto-translate-status" role="status">{translateMessage}</p>
+              )}
+            </div>
             <div
               className="translation-tabs"
               role="tablist"
