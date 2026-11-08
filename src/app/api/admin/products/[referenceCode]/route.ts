@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { rejectWithoutAdminSession } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
-import { deleteAdminProduct, getAdminProduct, updateAdminProduct } from "@/lib/services/products";
+import {
+  deleteAdminProduct,
+  getAdminProduct,
+  ProductSaveError,
+  updateAdminProduct,
+} from "@/lib/services/products";
 import { parseNewProductInput } from "@/lib/validators/product";
 import {
   bufferRequestWithinProductImageLimit,
@@ -78,6 +83,9 @@ export async function PUT(request: Request, { params }: RouteContext) {
     return NextResponse.json(result.product);
   } catch (error) {
     await deleteProductImageFiles(uploadedUrls).catch(() => undefined);
+    if (error instanceof ProductSaveError) {
+      return NextResponse.json({ error: error.code }, { status: 400 });
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "reference_in_use" }, { status: 409 });
     }

@@ -66,12 +66,14 @@ export function localizeProductText(
 }
 
 /**
- * Text used by the public search: the Italian name, every translated name and
- * the brand/model, so a product can be found whatever the visitor's language.
+ * Text used by the public search: the Italian name, every translated name,
+ * the brand/model and the category names of its branch in every language, so
+ * a product can be found whatever the visitor's language.
  */
 export function buildProductSearchText(
   base: { name: string; brand?: string | null; model?: string | null },
   translations: readonly StoredTranslation[] = [],
+  categoryNames: readonly string[] = [],
 ): string {
   const parts = [
     base.name,
@@ -80,6 +82,7 @@ export function buildProductSearchText(
       .map((item) => item.name ?? ""),
     base.brand ?? "",
     base.model ?? "",
+    ...categoryNames,
   ]
     .map((part) => part.trim())
     .filter(Boolean);

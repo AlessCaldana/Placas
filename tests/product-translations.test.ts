@@ -8,7 +8,7 @@ import { parseNewProductInput, parseProductTranslationsInput } from "@/lib/valid
 const baseProduct = {
   referenceCode: "PF-900",
   name: "Targa garage",
-  categoryName: "Auto",
+  categoryId: "0a2b2920-9d0f-4536-8f29-6c7c08669243",
   size: "30 × 40 cm",
   price: "5",
   status: "PUBLISHED",

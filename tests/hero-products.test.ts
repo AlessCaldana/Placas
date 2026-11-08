@@ -10,13 +10,14 @@ vi.mock("@/lib/db", () => ({
   isDatabaseConfigured: () => true,
 }));
 
+import { activeCategoryBranchWhere } from "@/lib/category-tree";
 import { listHeroProducts } from "@/lib/services/products";
 import { parseNewProductInput } from "@/lib/validators/product";
 
 const validProduct = {
   referenceCode: "PL-001",
   name: "Garage plate",
-  categoryName: "Auto",
+  categoryId: "0a2b2920-9d0f-4536-8f29-6c7c08669243",
   size: "30 × 40 cm",
   price: "5",
   status: "PUBLISHED",
@@ -108,7 +109,7 @@ describe("listHeroProducts", () => {
     const heroQuery = db.product.findMany.mock.calls[0][0];
     expect(heroQuery.where).toMatchObject({
       status: "PUBLISHED",
-      category: { active: true },
+      category: activeCategoryBranchWhere,
       images: { some: {} },
       showOnHero: true,
     });

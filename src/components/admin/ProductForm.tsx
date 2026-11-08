@@ -13,8 +13,16 @@ import { Icon } from "@/components/ui/Icon";
 import { useLocale } from "@/components/ui/LocaleProvider";
 import { languages as localeLanguages } from "@/components/ui/LocaleSwitcher";
 import { Flag } from "@/components/ui/Flag";
-import { initialCategories, nextCatId, type Cat, type NewCat } from "@/lib/categories";
-import { categoryMessageKey } from "@/messages";
+import {
+  compareCategoryNames,
+  emptyCategoryTranslations,
+  fromAdminCategory,
+  initialCategories,
+  nextLocalCatId,
+  type Cat,
+  type NewCat,
+} from "@/lib/categories";
+import { cascadeFor, childrenOf, deepestChoice } from "@/lib/category-navigation";
 import type { AdminProductDetails } from "@/lib/services/products";
 import type { AdminCategory } from "@/lib/services/categories";
 import {
@@ -37,6 +45,7 @@ import {
   type ProductTranslations,
 } from "@/lib/product-translations";
 import { CategoryDialog, type CategoryDialogHandle } from "./CategoryDialog";
+import { createCategoryRequest } from "./category-api";
 
 const states = [
   { value: "draft", label: "admin.status.draft", hint: "admin.form.draftHint" },
@@ -52,31 +61,30 @@ const states = [
   },
 ] as const;
 
-function mapDatabaseCategories(categories: AdminCategory[]): Cat[] {
-  const idMap = new Map(categories.map((category, index) => [category.id, index + 1]));
-  return categories.map((category, index) => ({
-    id: index + 1,
-    name: category.name,
-    parentId: category.parentId ? idMap.get(category.parentId) ?? null : null,
-    active: category.active,
-    databaseId: category.id,
-  }));
-}
-
+/**
+ * Categories offered by the form. Without database the demo tree is used; with
+ * a database that could not be read, the product's own category is kept (as a
+ * single entry named after its path) so saving does not move it.
+ */
 function categoriesFor(
   product: AdminProductDetails | null,
   databaseCategories: AdminCategory[] | null,
+  databaseConfigured: boolean,
 ): Cat[] {
-  const cats = databaseCategories ? mapDatabaseCategories(databaseCategories) : initialCategories();
-  if (!product) return cats;
-  let root = cats.find((cat) => cat.parentId === null && cat.name === product.categoryName);
-  if (!root) {
-    const id = nextCatId(cats);
-    root = { id, name: product.categoryName, parentId: null, active: true };
-    cats.push(root);
-  }
-  if (product.subcategoryName && !cats.some((cat) => cat.parentId === root?.id && cat.name === product.subcategoryName)) {
-    cats.push({ id: nextCatId(cats), name: product.subcategoryName, parentId: root.id, active: true });
+  const cats = databaseCategories
+    ? databaseCategories.map(fromAdminCategory)
+    : databaseConfigured
+      ? []
+      : initialCategories();
+  if (product?.categoryId && !cats.some((cat) => cat.id === product.categoryId)) {
+    cats.push({
+      id: product.categoryId,
+      name: product.categoryPath.join(" › ") || product.categoryId,
+      parentId: null,
+      active: true,
+      countsAsItems: false,
+      translations: emptyCategoryTranslations(),
+    });
   }
   return cats;
 }
@@ -90,11 +98,14 @@ export function ProductForm({
   initialProduct?: AdminProductDetails | null;
   initialDatabaseCategories?: AdminCategory[] | null;
 }) {
-  const [cats, setCats] = useState<Cat[]>(() => categoriesFor(initialProduct, initialDatabaseCategories));
-  const initialRoot = cats.find((cat) => cat.parentId === null && cat.name === initialProduct?.categoryName);
-  const initialSub = cats.find((cat) => cat.parentId === initialRoot?.id && cat.name === initialProduct?.subcategoryName);
-  const [category, setCategory] = useState(initialRoot ? String(initialRoot.id) : "");
-  const [sub, setSub] = useState(initialSub ? String(initialSub.id) : "");
+  const [cats, setCats] = useState<Cat[]>(() =>
+    categoriesFor(initialProduct, initialDatabaseCategories, databaseConfigured),
+  );
+  // Cascade Categoria → Sottocategoria → Tema, preselected from the saved category.
+  const [levels, setLevels] = useState<[string, string, string]>(() =>
+    cascadeFor(initialProduct?.categoryId, cats),
+  );
+  const [category, sub, theme] = levels;
   const savedOptions = useSyncExternalStore(
     subscribeToProductOptions,
     getProductOptionSnapshot,
@@ -140,13 +151,10 @@ export function ProductForm({
     }
   }, [activeOption]);
 
-  const tops = cats.filter((c) => c.parentId === null);
-  const subs = category ? cats.filter((c) => c.parentId === Number(category)) : [];
-
-  function categoryName(name: string) {
-    const key = categoryMessageKey(name);
-    return key ? t(key) : name;
-  }
+  // Base names, as Flavio writes them (the panel does not translate categories).
+  const tops = childrenOf(null, cats).sort(compareCategoryNames);
+  const subs = category ? childrenOf(category, cats).sort(compareCategoryNames) : [];
+  const themes = sub ? childrenOf(sub, cats).sort(compareCategoryNames) : [];
 
   function clearFieldError(name: string) {
     setFieldErrors((errors) => {
@@ -186,16 +194,26 @@ export function ProductForm({
     document.getElementById(translationTabId(next))?.focus();
   }
 
-  function addCategory(c: NewCat) {
-    const id = nextCatId(cats);
-    setCats([...cats, { ...c, id }]);
-    if (c.parentId === null) {
-      setCategory(String(id));
-      setSub("");
-    } else {
-      setCategory(String(c.parentId));
-      setSub(String(id));
-    }
+  /** Chooses `value` at `level` (0-2) and clears the levels below it. */
+  function chooseLevel(level: 0 | 1 | 2, value: string) {
+    setLevels((current) => {
+      const next: [string, string, string] = [...current];
+      next[level] = value;
+      for (let below = level + 1; below < next.length; below += 1) next[below] = "";
+      return next;
+    });
+    clearFieldError("category");
+  }
+
+  // New category from the form: saved right away (the product only sends its id).
+  async function addCategory(c: NewCat) {
+    const saved = databaseConfigured
+      ? await createCategoryRequest(c)
+      : { ...c, id: nextLocalCatId(cats) };
+    const next = [...cats, saved];
+    setCats(next);
+    setLevels(cascadeFor(saved.id, next));
+    clearFieldError("category");
   }
 
   function openOptionDialog(option: "size" | "price") {
@@ -248,10 +266,7 @@ export function ProductForm({
     const form = event.currentTarget;
     const formData = new FormData(form);
     const value = (name: string) => String(formData.get(name) ?? "").trim();
-    const selectedCategory = cats.find((cat) => cat.id === Number(sub || category));
-    const rootCategory = selectedCategory?.parentId
-      ? cats.find((cat) => cat.id === selectedCategory.parentId)
-      : selectedCategory;
+    const categoryId = deepestChoice(levels);
     const errors: Record<string, string> = {};
     const requiredError = t("admin.form.requiredField");
     const name = value("name");
@@ -264,7 +279,7 @@ export function ProductForm({
     else if (name.length > 200) errors.name = t("admin.form.nameTooLong");
     if (!isDraft && !reference) errors.reference = requiredError;
     else if (reference.length > 64) errors.reference = t("admin.form.referenceTooLong");
-    if (!isDraft && (!selectedCategory || !rootCategory)) errors.category = requiredError;
+    if (!isDraft && !categoryId) errors.category = requiredError;
     if (!isDraft && !size) errors.size = requiredError;
     else if (size.length > 80) errors.size = t("admin.form.sizeTooLong");
     if ((!isDraft || priceText) && (!/^\d+(?:\.\d{1,2})?$/.test(priceText) || !Number.isFinite(price) || price <= 0 || price > 99_999_999.99)) {
@@ -280,17 +295,13 @@ export function ProductForm({
       });
       return;
     }
-    if (!isDraft && (!selectedCategory || !rootCategory)) return;
 
     const product = {
       referenceCode: value("reference"),
       name: value("name"),
       description: value("description"),
-      categoryName: rootCategory?.name ?? "",
-      subcategoryName:
-        selectedCategory && rootCategory && selectedCategory.id !== rootCategory.id
-          ? selectedCategory.name
-          : "",
+      // The deepest level chosen (category, subcategory or theme); none for a draft.
+      categoryId,
       brand: value("brand"),
       model: value("model"),
       size,
@@ -342,7 +353,9 @@ export function ProductForm({
                       ? "admin.form.invalidImageType"
                       : result.error === "request_too_large"
                         ? "admin.form.requestTooLarge"
-                        : "admin.form.saveFailed";
+                        : result.error === "category_not_found"
+                          ? "admin.form.categoryNotFound"
+                          : "admin.form.saveFailed";
         setSaveError(t(messageKey));
         return;
       }
@@ -358,8 +371,7 @@ export function ProductForm({
       }
       if (!initialProduct) {
         form.reset();
-        setCategory("");
-        setSub("");
+        setLevels(["", "", ""]);
         setShowOnHero(false);
         setTranslations(emptyProductTranslations());
         setTranslationLocale(productTranslationLocales[0]);
@@ -435,25 +447,21 @@ export function ProductForm({
                 defaultValue={initialProduct?.description}
               />
             </label>
-            <div className="form-row">
+            <div className="form-row three category-cascade">
               <div className="field-with-action">
                 <label>
                   <span>{t("admin.form.category")}{!isDraft && <b className="required-mark" aria-hidden="true">*</b>}</span>
                   <select
                     name="category"
                     value={category}
-                    onChange={(e) => {
-                      setCategory(e.target.value);
-                      setSub("");
-                      clearFieldError("category");
-                    }}
+                    onChange={(e) => chooseLevel(0, e.target.value)}
                     aria-invalid={Boolean(fieldErrors.category)}
                     aria-describedby={fieldErrors.category ? "product-category-error" : undefined}
                   >
                     <option value="">{t("admin.form.selectCategory")}</option>
                     {tops.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {categoryName(c.name)}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -467,36 +475,62 @@ export function ProductForm({
                   <Icon name="plus" size={16} /> {t("admin.form.newCategory")}
                 </button>
               </div>
-              <div className="field-with-action">
-                <label>
-                  {t("admin.form.subcategory")}
-                  <select
-                    name="subcategory"
-                    value={sub}
-                    onChange={(e) => setSub(e.target.value)}
-                    disabled={!category}
+              {category && (
+                <div className="field-with-action">
+                  {subs.length > 0 && (
+                    <label>
+                      {t("admin.form.subcategory")}
+                      <select
+                        name="subcategory"
+                        value={sub}
+                        onChange={(e) => chooseLevel(1, e.target.value)}
+                      >
+                        <option value="">{t("admin.form.none")}</option>
+                        {subs.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="field-action"
+                    onClick={() => dialog.current?.open(category)}
                   >
-                    <option value="">
-                      {category
-                        ? t("admin.form.none")
-                        : t("admin.form.chooseCategoryFirst")}
-                    </option>
-                    {subs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {categoryName(c.name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="field-action"
-                  disabled={!category}
-                  onClick={() => dialog.current?.open(Number(category))}
-                >
-                  <Icon name="plus" size={16} /> {t("admin.form.newSubcategory")}
-                </button>
-              </div>
+                    <Icon name="plus" size={16} /> {t("admin.form.newSubcategory")}
+                  </button>
+                </div>
+              )}
+              {sub && (
+                <div className="field-with-action">
+                  {themes.length > 0 && (
+                    <label>
+                      {t("admin.form.theme")}
+                      <select
+                        name="theme"
+                        value={theme}
+                        onChange={(e) => chooseLevel(2, e.target.value)}
+                      >
+                        <option value="">{t("admin.form.noTheme")}</option>
+                        {themes.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="field-action"
+                    onClick={() => dialog.current?.open(sub)}
+                  >
+                    <Icon name="plus" size={16} /> {t("admin.form.newTheme")}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="form-row">
               <label>

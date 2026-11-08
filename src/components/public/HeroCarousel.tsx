@@ -74,10 +74,13 @@ export function HeroCarousel({
   products,
   locale,
   paused = false,
+  itemIds,
   onSelect,
 }: {
   products: HeroProduct[];
   locale: Locale;
+  /** Products of a branch counted as "articoli": their slide is not called a plate. */
+  itemIds?: ReadonlySet<string>;
   /** Stops autoplay while something else (e.g. the product dialog) is open. */
   paused?: boolean;
   onSelect: (product: HeroProduct) => void;
@@ -162,7 +165,7 @@ export function HeroCarousel({
               className={`hero-slide ${slideState(index, current, count)}`}
               style={{ "--plate-ratio": ratio ?? defaultRatio } as CSSProperties}
               role="group"
-              aria-roledescription={t("hero.carousel.slide")}
+              aria-roledescription={t(itemIds?.has(product.id) ? "hero.carousel.slideItem" : "hero.carousel.slide")}
               aria-label={t("product.position").replace("{n}", String(index + 1)).replace("{total}", String(count))}
               aria-hidden={!isCurrent}
               inert={!isCurrent}

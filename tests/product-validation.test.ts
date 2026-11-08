@@ -4,8 +4,7 @@ import { isProductId, parseNewProductInput } from "@/lib/validators/product";
 const validProduct = {
   referenceCode: "PL-001",
   name: "Garage plate",
-  categoryName: "Auto",
-  subcategoryName: "BMW",
+  categoryId: "0a2b2920-9d0f-4536-8f29-6c7c08669243",
   size: "30 × 40 cm",
   price: "5",
   quantity: "0",
@@ -51,6 +50,45 @@ describe("parseNewProductInput", () => {
     expect(ok({ quantity: "1e20" })).toBe(false);
     expect(ok({ quantity: "1.5" })).toBe(false);
     expect(ok({ quantity: null })).toBe(true);
+  });
+});
+
+describe("parseNewProductInput categoryId", () => {
+  const id = "0a2b2920-9d0f-4536-8f29-6c7c08669243";
+  const published = { ...validProduct, status: "PUBLISHED" };
+
+  it("keeps the chosen category id (lowercase) and ignores the old name fields", () => {
+    const parsed = parseNewProductInput({
+      ...published,
+      categoryId: id.toUpperCase(),
+      categoryName: "Auto",
+      subcategoryName: "BMW",
+    });
+    expect(parsed).toMatchObject({ ok: true, data: { categoryId: id } });
+    expect(parsed.ok && "categoryName" in parsed.data).toBe(false);
+    expect(parsed.ok && "subcategoryName" in parsed.data).toBe(false);
+  });
+
+  it("requires a category id to publish but not for a draft", () => {
+    expect(parseNewProductInput({ ...published, categoryId: undefined }).ok).toBe(false);
+    expect(parseNewProductInput({ ...published, categoryId: null }).ok).toBe(false);
+    expect(parseNewProductInput({ ...published, categoryId: "" }).ok).toBe(false);
+    expect(parseNewProductInput({ ...published, categoryId: undefined, categoryName: "Auto" }).ok).toBe(false);
+    expect(parseNewProductInput({ ...validProduct, categoryId: undefined })).toMatchObject({
+      ok: true,
+      data: { categoryId: null },
+    });
+    expect(parseNewProductInput({ ...validProduct, categoryId: "" })).toMatchObject({
+      ok: true,
+      data: { categoryId: null },
+    });
+  });
+
+  it("rejects anything that is not a UUID, even for drafts", () => {
+    for (const categoryId of ["Auto", "../x", 42, {}, `${id} `, "__draft__"]) {
+      expect(parseNewProductInput({ ...validProduct, categoryId }).ok).toBe(false);
+      expect(parseNewProductInput({ ...published, categoryId }).ok).toBe(false);
+    }
   });
 });
 

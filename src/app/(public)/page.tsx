@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { HomePage } from "@/components/public/HomePage";
 import { jsonLdText, storeStructuredData } from "@/lib/seo";
-import { translate } from "@/messages";
+import { categoryMessageKey, translate } from "@/messages";
 import { demoCategories, demoProducts } from "@/lib/demo-data";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getRequestLocale } from "@/lib/locale";
@@ -41,10 +41,10 @@ export default async function Home() {
   } catch {
     // Keep the catalog available if settings cannot be read.
   }
+  const locale = await getRequestLocale();
   if (isDatabaseConfigured()) {
-    const locale = await getRequestLocale();
     const catalog = await Promise.all([
-      listPublicCategories(),
+      listPublicCategories(locale),
       listPublicProducts(locale),
       listFeaturedProductIds(),
       listHeroProducts(locale),
@@ -80,21 +80,31 @@ export default async function Home() {
     }
   }
 
+  // Demo data is written in Italian: translate the known names here, as the
+  // database categories already arrive translated.
+  const demoCategoryName = (name: string) => {
+    const key = categoryMessageKey(name);
+    return key ? translate(locale, key) : name;
+  };
   const categories = demoCategories.map((name) => ({
     id: `demo-${name}`,
-    name,
+    name: demoCategoryName(name),
     parentId: null,
+    depth: 1,
+    countsAsItems: false,
   }));
   const products: PublicCatalogProduct[] = demoProducts.map((product, index) => {
     const categoryName = product.path.split(" · ")[0];
-    const category = categories.find((item) => item.name === categoryName);
+    const category = categories.find((item) => item.id === `demo-${categoryName}`);
     return {
       ...product,
+      path: product.path.split(" · ").map(demoCategoryName).join(" · "),
       description: product.description,
       referenceCode: product.referenceCode,
       id: `demo-product-${index}`,
       priceCents: Number(product.price.replace(/[^\d,]/g, "").replace(",", "")),
       categoryIds: category ? [category.id] : [],
+      countsAsItems: false,
       available: product.available !== false && product.quantity !== 0,
       imageUrl: product.imageUrl ?? null,
       quantity: product.quantity ?? null,

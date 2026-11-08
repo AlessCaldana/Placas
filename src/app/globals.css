@@ -1356,6 +1356,136 @@ html:has(.maintenance-admin-bar) .products-heading {
   margin-top: 56px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
+  /* Destino del scroll al abrir una categoría con subcategorías. */
+  scroll-margin-top: 20px;
+}
+html:has(.maintenance-admin-bar) .subcategory-section {
+  scroll-margin-top: 110px;
+}
+/* Tercer nivel (temas): un poco más pegado a su fila madre. */
+.subcategory-section.is-level-3 {
+  margin-top: 40px;
+}
+.subcategory-heading {
+  margin-bottom: 22px;
+}
+.subcategory-heading h3 {
+  margin: 8px 0 0;
+  font-family: var(--ff-display);
+  font-synthesis: none;
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--r70-brown-dark);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+/* Recibe el foco por script (tabindex -1) para lectores de pantalla; no es un control. */
+.subcategory-heading h3:focus {
+  outline: none;
+}
+/* Subcategorías y temas: mismas tarjetas, algo más pequeñas. */
+/* 6 columnas: las 6 subcategorías de «Targhe decorative» caben en una fila. */
+.subcategory-grid.is-level-2 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+.subcategory-grid.is-level-3 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+.subcategory-grid .category-copy {
+  padding: 10px 10px 11px 12px;
+}
+.subcategory-grid .category-copy b {
+  font-size: clamp(15px, 1.25vw, 18px);
+}
+.subcategory-grid .category-copy i {
+  width: 28px;
+  height: 28px;
+}
+.subcategory-grid .category-copy i svg {
+  width: 15px;
+  height: 15px;
+}
+.subcategory-grid .category-photo.is-empty {
+  font-size: 56px;
+}
+@media (max-width: 1050px) {
+  .subcategory-grid.is-level-2,
+  .subcategory-grid.is-level-3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .subcategory-grid.is-level-2,
+  .subcategory-grid.is-level-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .subcategory-section {
+    margin-top: 40px;
+  }
+  .subcategory-grid.is-level-2,
+  .subcategory-grid.is-level-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+  .subcategory-grid .category-copy {
+    padding: 9px 8px 10px 10px;
+  }
+  .subcategory-grid .category-copy b {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  .subcategory-grid .category-copy i {
+    width: 18px;
+    height: 18px;
+  }
+}
+/* Miga de pan encima de los resultados: «Targhe decorative › Targhe 20 x 30 cm › Automobili». */
+.catalog-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 10px 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.catalog-breadcrumb li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catalog-breadcrumb li + li::before {
+  content: "›";
+  margin: 0 8px;
+  color: var(--r70-brown-dark);
+}
+.catalog-breadcrumb button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--r70-red-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.catalog-breadcrumb button:hover {
+  text-decoration-thickness: 2px;
+}
+.catalog-breadcrumb button:focus-visible {
+  outline: 3px solid var(--r70-red-text);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.catalog-breadcrumb [aria-current] {
+  color: var(--r70-brown-dark);
 }
 .category-card,
 .product-image {

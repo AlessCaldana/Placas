@@ -5,9 +5,11 @@ import {
   type ProductTranslationLocale,
   type ProductTranslationText,
 } from "@/lib/product-translations";
+import { isCategoryId } from "@/lib/validators/category";
+
+export { draftCategoryPlaceholder } from "@/lib/category-tree";
 
 const productStatuses = ["DRAFT", "PUBLISHED", "UNAVAILABLE"] as const;
-export const draftCategoryPlaceholder = "__draft__";
 
 /** Limits that match the database columns (VarChar(120) and INTEGER). */
 export const productTextFieldMaxLength = 120;
@@ -24,8 +26,11 @@ export type NewProductInput = {
   referenceCode: string;
   name: string;
   description: string | null;
-  categoryName: string;
-  subcategoryName: string | null;
+  /**
+   * Category chosen in the form (level 1, 2 or 3). `null` only for drafts saved
+   * without a category: they go to the internal placeholder category.
+   */
+  categoryId: string | null;
   brand: string | null;
   model: string | null;
   size: string;
@@ -93,10 +98,11 @@ export function parseNewProductInput(
   const referenceCode =
     typeof input.referenceCode === "string" ? input.referenceCode.trim() : "";
   const name = typeof input.name === "string" ? input.name.trim() : "";
-  const categoryName =
-    typeof input.categoryName === "string" ? input.categoryName.trim() : "";
-  const subcategoryName =
-    typeof input.subcategoryName === "string" ? input.subcategoryName.trim() : "";
+  // `categoryName`/`subcategoryName` (old contract) are ignored.
+  const rawCategoryId = input.categoryId;
+  const categoryId = isCategoryId(rawCategoryId) ? rawCategoryId.toLowerCase() : null;
+  const categoryIdInvalid =
+    rawCategoryId !== undefined && rawCategoryId !== null && rawCategoryId !== "" && categoryId === null;
   const size = typeof input.size === "string" ? input.size.trim() : "";
   const status = input.status as NewProductInput["status"];
   const isDraft = status === "DRAFT";
@@ -120,9 +126,8 @@ export function parseNewProductInput(
     referenceCode.length > 64 ||
     (!isDraft && !name) ||
     name.length > 200 ||
-    (!isDraft && (!categoryName || categoryName === draftCategoryPlaceholder)) ||
-    categoryName.length > 120 ||
-    subcategoryName.length > 120 ||
+    categoryIdInvalid ||
+    (!isDraft && !categoryId) ||
     (!isDraft && !size) ||
     size.length > 80 ||
     (priceText !== "" && !/^\d+(?:\.\d{1,2})?$/.test(priceText)) ||
@@ -151,8 +156,7 @@ export function parseNewProductInput(
       referenceCode,
       name,
       description: optionalText(input.description),
-      categoryName: categoryName || (isDraft ? draftCategoryPlaceholder : ""),
-      subcategoryName: subcategoryName || null,
+      categoryId,
       brand: optionalText(input.brand),
       model: optionalText(input.model),
       size,

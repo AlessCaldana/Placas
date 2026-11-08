@@ -1,5 +1,5 @@
 import type { PublicCatalogProduct } from "@/lib/services/products";
-import { categoryMessageKey, translate, type Locale } from "@/messages";
+import { translate, type Locale } from "@/messages";
 
 export function ProductCard({
   product,
@@ -11,13 +11,9 @@ export function ProductCard({
   onSelect: () => void;
 }) {
   const unavailable = !product.available;
-  const path = product.path
-    .split(" · ")
-    .map((part) => {
-      const key = categoryMessageKey(part);
-      return key ? translate(locale, key) : part;
-    })
-    .join(" · ");
+  // The path arrives already in the visitor's language («Targhe decorative in metallo · …»):
+  // the card shows only its last level («Automobili»), the breadcrumb shows the rest.
+  const path = product.path.split(" · ").at(-1) ?? product.path;
 
   return (
     <button className="product-card" type="button" onClick={onSelect} aria-label={`${product.name} — ${product.price}`}>

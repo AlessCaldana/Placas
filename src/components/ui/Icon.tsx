@@ -27,7 +27,9 @@ export type IconName =
   | "users"
   | "eyeOff"
   | "pause"
-  | "play";
+  | "play"
+  | "edit"
+  | "chevron";
 
 const paths: Record<IconName, ReactNode> = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
@@ -84,6 +86,8 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
   pause: <path d="M9 5v14M15 5v14" />,
   play: <path d="M7 4.5v15L19 12 7 4.5Z" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,

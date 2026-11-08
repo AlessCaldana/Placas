@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { rejectWithoutAdminSession } from "@/lib/admin-auth";
-import { createAdminProduct, listAdminProducts } from "@/lib/services/products";
+import { createAdminProduct, listAdminProducts, ProductSaveError } from "@/lib/services/products";
 import { isDatabaseConfigured } from "@/lib/db";
 import { parseNewProductInput } from "@/lib/validators/product";
 import {
@@ -85,6 +85,9 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     await deleteProductImageFiles(imageUrls).catch(() => undefined);
+    if (error instanceof ProductSaveError) {
+      return NextResponse.json({ error: error.code }, { status: 400 });
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "reference_in_use" }, { status: 409 });
     }

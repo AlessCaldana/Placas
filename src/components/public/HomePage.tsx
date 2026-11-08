@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { useLocale } from "@/components/ui/LocaleProvider";
@@ -17,8 +17,16 @@ import type { PublicCatalogCategory } from "@/lib/services/categories";
 import type { HeroProduct, PublicCatalogProduct } from "@/lib/services/products";
 import type { PublicReview } from "@/lib/services/reviews";
 import { whatsappGreeting, whatsappLink } from "@/lib/site";
-import { categoryMessageKey, translate } from "@/messages";
+import { translate } from "@/messages";
 import { matchesMultilingualSearch } from "@/lib/search";
+import {
+  catalogClick,
+  catalogRows,
+  categoryLevels,
+  categoryPath,
+  childrenOf,
+  searchVisibleIds,
+} from "@/lib/category-navigation";
 import { canChangeCartQuantity } from "@/lib/cart";
 import type { SiteSettings } from "@/lib/services/site-settings";
 import { availableShippingCountries } from "@/lib/payments/shipping";
@@ -45,8 +53,9 @@ export function HomePage({
   const { locale } = useLocale();
   const festivity = useFestivity();
   const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  // Category opened at each level (main → sub → theme); the last one filters the products.
+  const [openPath, setOpenPath] = useState<string[]>([]);
+  const selectedCategory = openPath.at(-1) ?? null;
   const [selectedProduct, setSelectedProduct] = useState<PublicCatalogProduct | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [showAllProducts, setShowAllProducts] = useState(false);
@@ -60,18 +69,32 @@ export function HomePage({
       revealResults(resultsHeadingRef.current, resultsTitleRef.current);
     }
   }, [resultsRequest]);
+  // Same for a row of subcategories that has just opened: go to it, not to the products.
+  const [rowRequest, setRowRequest] = useState({ level: 0, count: 0 });
+  const rowSections = useRef<(HTMLElement | null)[]>([]);
+  const rowTitles = useRef<(HTMLHeadingElement | null)[]>([]);
+  useEffect(() => {
+    const section = rowSections.current[rowRequest.level];
+    if (rowRequest.count && section) revealResults(section, rowTitles.current[rowRequest.level] ?? null);
+  }, [rowRequest]);
   const t = (key: string) => translate(locale, key);
-  const matchingCategories = categories.filter((category) =>
-    matchesMultilingualSearch(query, category.name),
-  );
-  const visibleCategories = categories.filter((category) =>
-    !category.parentId && matchingCategories.some((match) =>
-      match.id === category.id || match.parentId === category.id,
-    ),
-  );
-  const visibleSubcategories = categories.filter((category) =>
-    category.parentId === expandedCategory && matchesMultilingualSearch(query, category.name),
-  );
+  // While searching: the matching categories, the branch above them and everything inside.
+  const searchIds = query.trim()
+    ? searchVisibleIds(categories, (category) => matchesMultilingualSearch(query, category.name))
+    : null;
+  const shownCategories = searchIds
+    ? categories.filter((category) => searchIds.has(category.id))
+    : categories;
+  const rows = catalogRows(openPath, shownCategories);
+  const visibleCategories = rows[0].items;
+  const chooseCategory = (level: number, id: string) => {
+    const click = catalogClick(openPath, level, id, shownCategories);
+    setOpenPath(click.openPath);
+    // A category with children opens its row below: go there. Without children, go to its products.
+    if (click.reveal === "row") setRowRequest((current) => ({ level: level + 1, count: current.count + 1 }));
+    else if (click.reveal === "results") showResults();
+  };
+  const selectedPath = categoryPath(selectedCategory, categories);
   const isFiltering = Boolean(selectedCategory || query.trim());
   const featuredProducts = featuredIds
     ? featuredIds.flatMap((id) => products.filter((product) => product.id === id))
@@ -83,6 +106,7 @@ export function HomePage({
   );
   // The dialog arrows browse the products currently listed (featured, category or search results).
   const selectedIndex = selectedProduct ? visibleProducts.findIndex((product) => product.id === selectedProduct.id) : -1;
+  // Names already arrive in the visitor's language.
   const selectedCategoryName = categories.find((category) => category.id === selectedCategory)?.name;
   // Cover photo of each category card: an available product with a photo, preferring the
   // plates marked for the hero, then the featured ones (categoryIds already include the parent).
@@ -97,15 +121,37 @@ export function HomePage({
       ?? candidates[0];
     return cover?.imageUrl ?? null;
   };
-  // Plates listed when the card is opened (categoryIds already include the parent).
-  const categoryCount = (categoryId: string) => {
-    const count = products.filter((product) => product.categoryIds.includes(categoryId)).length;
-    return count === 1 ? t("catalog.count.one") : t("catalog.count.other").replace("{n}", String(count));
+  // Products listed when the card is opened (categoryIds already include every ancestor),
+  // called "articoli" in the branches that count as items and "targhe" elsewhere.
+  const categoryCount = (category: PublicCatalogCategory) => {
+    const count = products.filter((product) => product.categoryIds.includes(category.id)).length;
+    const keys = category.countsAsItems
+      ? ["catalog.countItems.one", "catalog.countItems.other"]
+      : ["catalog.count.one", "catalog.count.other"];
+    return count === 1 ? t(keys[0]) : t(keys[1]).replace("{n}", String(count));
+  };
+  const itemProductIds = new Set(products.filter((product) => product.countsAsItems).map((product) => product.id));
+  const renderCard = (category: PublicCatalogCategory, level: number, index: number) => {
+    const hasChildren = level < categoryLevels - 1 && childrenOf(category.id, shownCategories).length > 0;
+    const isOpen = openPath[level] === category.id;
+    return (
+      <CategoryCard
+        key={category.id}
+        category={category}
+        tone={index % 4}
+        selected={isOpen}
+        expandable={hasChildren}
+        controls={hasChildren && isOpen ? catalogRowId(level + 1) : undefined}
+        count={categoryCount(category)}
+        imageUrl={categoryCover(category.id)}
+        onClick={() => chooseCategory(level, category.id)}
+      />
+    );
   };
   const productsTitle = showFeatured
     ? t("featured.title")
     : selectedCategoryName
-      ? t(categoryMessageKey(selectedCategoryName) ?? selectedCategoryName)
+      ? selectedCategoryName
       : query.trim()
         ? t("featured.searchTitle")
         : t("featured.allTitle");
@@ -170,6 +216,7 @@ export function HomePage({
               products={heroProducts}
               locale={locale}
               paused={Boolean(selectedProduct)}
+              itemIds={itemProductIds}
               onSelect={openHeroProduct}
             />
           )}
@@ -196,65 +243,33 @@ export function HomePage({
           <h2>{t("catalog.title")}</h2>
           <p>{t("catalog.text")}</p>
         </div></div>
-        <div className="category-grid">
-          {visibleCategories.map((category, index) => {
-            const label = t(categoryMessageKey(category.name) ?? category.name);
-            const isExpanded = expandedCategory === category.id;
-            return (
-              <button
-                className={`category-card tone-${index % 4}${selectedCategory === category.id ? " is-selected" : ""}`}
-                key={category.id}
-                type="button"
-                aria-expanded={isExpanded}
-                aria-pressed={selectedCategory === category.id}
-                onClick={() => {
-                  if (isExpanded) {
-                    setExpandedCategory(null);
-                    setSelectedCategory(null);
-                  } else {
-                    setExpandedCategory(category.id);
-                    setSelectedCategory(category.id);
-                    // The plates are listed below every category card: go to them.
-                    showResults();
-                  }
-                }}
-              >
-                <CategoryPhoto imageUrl={categoryCover(category.id)} initial={label.charAt(0)} />
-                <span className="category-copy">
-                  <span className="category-label"><b>{label}</b><small>{categoryCount(category.id)}</small></span>
-                  <i><Icon name="arrow" size={18} /></i>
-                </span>
-              </button>
-            );
-          })}
+        <div className="category-grid" id={catalogRowId(0)}>
+          {visibleCategories.map((category, index) => renderCard(category, 0, index))}
         </div>
-        {expandedCategory && visibleSubcategories.length > 0 && (
-          <div className="subcategory-section">
-            <div className="category-grid subcategory-grid">
-              {visibleSubcategories.map((subcategory, index) => {
-                const label = t(categoryMessageKey(subcategory.name) ?? subcategory.name);
-                return (
-                  <button
-                    className={`category-card tone-${index % 4}${selectedCategory === subcategory.id ? " is-selected" : ""}`}
-                    key={subcategory.id}
-                    type="button"
-                    aria-pressed={selectedCategory === subcategory.id}
-                    onClick={() => {
-                      setSelectedCategory((current) => current === subcategory.id ? expandedCategory : subcategory.id);
-                      showResults();
-                    }}
-                  >
-                    <CategoryPhoto imageUrl={categoryCover(subcategory.id)} initial={label.charAt(0)} />
-                    <span className="category-copy">
-                      <span className="category-label"><b>{label}</b><small>{categoryCount(subcategory.id)}</small></span>
-                      <i><Icon name="arrow" size={18} /></i>
-                    </span>
-                  </button>
-                );
-              })}
+        {rows.slice(1).map((row) => (
+          <section
+            className={`subcategory-section is-level-${row.level + 1}`}
+            key={row.parent?.id ?? row.level}
+            id={catalogRowId(row.level)}
+            aria-labelledby={`${catalogRowId(row.level)}-title`}
+            ref={(element) => { rowSections.current[row.level] = element; }}
+          >
+            <div className="subcategory-heading">
+              <div className="eyebrow"><span /> {t("catalog.subcategories")}</div>
+              {/* Focusable from script only: after opening a category, screen readers read its name. */}
+              <h3
+                id={`${catalogRowId(row.level)}-title`}
+                tabIndex={-1}
+                ref={(element) => { rowTitles.current[row.level] = element; }}
+              >
+                {row.parent?.name}
+              </h3>
             </div>
-          </div>
-        )}
+            <div className={`category-grid subcategory-grid is-level-${row.level + 1}`}>
+              {row.items.map((category, index) => renderCard(category, row.level, index))}
+            </div>
+          </section>
+        ))}
       </section>
 
       <div className="retro-divider" aria-hidden="true" />
@@ -262,6 +277,29 @@ export function HomePage({
       <section className="section featured" id="prodotti">
         <div className="section-heading products-heading" ref={resultsHeadingRef}><div>
           <div className="eyebrow"><span /> {t(showFeatured ? "featured.eyebrow" : "featured.catalogEyebrow")}</div>
+          {!showFeatured && selectedPath.length > 1 && (
+            <nav className="catalog-breadcrumb" aria-label={t("catalog.breadcrumb")}>
+              <ol>
+                {selectedPath.map((category, index) => (
+                  <li key={category.id}>
+                    {index < selectedPath.length - 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenPath(selectedPath.slice(0, index + 1).map((item) => item.id));
+                          setRowRequest((current) => ({ level: index + 1, count: current.count + 1 }));
+                        }}
+                      >
+                        {category.name}
+                      </button>
+                    ) : (
+                      <span aria-current="location">{category.name}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
           {/* Focusable from script only: after choosing a category, screen readers read the results title. */}
           <h2 className="products-title" ref={resultsTitleRef} tabIndex={-1}>{productsTitle}</h2>
         </div></div>
@@ -349,6 +387,52 @@ export function HomePage({
   );
 }
 
+function catalogRowId(level: number): string {
+  return `catalogo-livello-${level + 1}`;
+}
+
+/**
+ * Category card: a real plate of the category on top and its name with the count below.
+ * Cards with subcategories open a row below them (aria-expanded); the others filter the
+ * products (aria-pressed).
+ */
+function CategoryCard({
+  category,
+  tone,
+  selected,
+  expandable,
+  controls,
+  count,
+  imageUrl,
+  onClick,
+}: {
+  category: PublicCatalogCategory;
+  tone: number;
+  selected: boolean;
+  expandable: boolean;
+  controls?: string;
+  count: string;
+  imageUrl: string | null;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`category-card tone-${tone}${selected ? " is-selected" : ""}`}
+      type="button"
+      aria-expanded={expandable ? selected : undefined}
+      aria-controls={controls}
+      aria-pressed={expandable ? undefined : selected}
+      onClick={onClick}
+    >
+      <CategoryPhoto imageUrl={imageUrl} initial={category.name.charAt(0)} />
+      <span className="category-copy">
+        <span className="category-label"><b>{withSlashBreaks(category.name)}</b><small>{count}</small></span>
+        <i><Icon name="arrow" size={18} /></i>
+      </span>
+    </button>
+  );
+}
+
 /** Smooth scrolling, unless the visitor asked the system for reduced motion. */
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
@@ -417,4 +501,15 @@ function CategoryPhoto({ imageUrl, initial }: { imageUrl: string | null; initial
       <img src={imageUrl} alt="" loading="lazy" />
     </span>
   );
+}
+
+/** Lets a name like «Cinema/Musica» wrap after the slash instead of in the middle of a word. */
+function withSlashBreaks(name: string) {
+  const parts = name.split("/");
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && <>/<wbr /></>}
+    </Fragment>
+  ));
 }

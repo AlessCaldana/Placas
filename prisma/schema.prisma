@@ -46,30 +46,33 @@ enum AdminRole {
 }
 
 model Category {
-  id           String                @id @default(uuid()) @db.Char(36)
-  slug         String                @unique @db.VarChar(140)
-  name         String                @db.VarChar(120)
-  active       Boolean               @default(true)
-  parentId     String?               @db.Char(36)
-  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children     Category[]            @relation("CategoryTree")
-  translations CategoryTranslation[]
-  products     Product[]
-  createdAt    DateTime              @default(now()) @db.DateTime(3)
-  updatedAt    DateTime              @default(now()) @updatedAt @db.DateTime(3)
+  id            String                @id @default(uuid()) @db.Char(36)
+  slug          String                @unique @db.VarChar(140)
+  name          String                @db.VarChar(120)
+  active        Boolean               @default(true)
+  /// The category and everything below it are counted as "articoli" (items)
+  /// instead of "targhe" (plates) on the public pages.
+  countsAsItems Boolean               @default(false)
+  parentId      String?               @db.Char(36)
+  parent        Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Category[]            @relation("CategoryTree")
+  translations  CategoryTranslation[]
+  products      Product[]
+  createdAt     DateTime              @default(now()) @db.DateTime(3)
+  updatedAt     DateTime              @default(now()) @updatedAt @db.DateTime(3)
 
   @@index([parentId])
   @@map("categories")
 }
 
 model CategoryTranslation {
-  id          String        @id @default(uuid()) @db.Char(36)
-  categoryId  String        @db.Char(36)
-  locale      CatalogLocale
-  name        String        @db.VarChar(120)
-  category    Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  createdAt   DateTime      @default(now()) @db.DateTime(3)
-  updatedAt   DateTime      @default(now()) @updatedAt @db.DateTime(3)
+  id         String        @id @default(uuid()) @db.Char(36)
+  categoryId String        @db.Char(36)
+  locale     CatalogLocale
+  name       String        @db.VarChar(120)
+  category   Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now()) @db.DateTime(3)
+  updatedAt  DateTime      @default(now()) @updatedAt @db.DateTime(3)
 
   @@unique([categoryId, locale])
   @@index([locale])

@@ -1,3 +1,4 @@
+import { activeCategoryBranchWhere } from "@/lib/category-tree";
 import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { rejectDuringMaintenance } from "@/lib/maintenance-guard";
 import { clientIp, createRateLimiter } from "@/lib/rate-limit";
@@ -50,7 +51,7 @@ export async function POST(
 
   try {
     const result = await getDb().product.updateMany({
-      where: { id, status: "PUBLISHED", category: { active: true } },
+      where: { id, status: "PUBLISHED", category: activeCategoryBranchWhere },
       data: { viewCount: { increment: 1 } },
     });
     if (result.count === 0) {

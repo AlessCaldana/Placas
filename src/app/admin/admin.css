@@ -1171,7 +1171,7 @@ a.dashboard-task > svg {
 }
 .tree-title {
   display: grid;
-  grid-template-columns: 40px 1fr auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 16px 18px;
@@ -1228,6 +1228,122 @@ a.dashboard-task > svg {
 .tree-child.off b {
   color: var(--muted);
   font-weight: 500;
+}
+/* Tres niveles: cada subcategoría (con sus temas desplegables) es una "rama". */
+.tree-card:has(.tree-themes) .tree-children {
+  max-height: 520px;
+}
+.tree-branch {
+  border-bottom: 1px solid var(--line);
+}
+.tree-branch:last-child {
+  border-bottom: 0;
+}
+.tree-branch > .tree-child {
+  border-bottom: 0;
+}
+.tree-child {
+  flex-wrap: wrap;
+}
+.tree-child-name {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tree-child-name b,
+.tree-title h2 {
+  overflow-wrap: anywhere;
+}
+.tree-themes {
+  background: #fbf6ea;
+}
+.tree-themes .tree-child.is-theme {
+  padding-left: 54px;
+  border-top: 1px dashed var(--line);
+  border-bottom: 0;
+  font-size: 13px;
+}
+.tree-branch.off .tree-themes {
+  opacity: 0.6;
+}
+.tree-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.tree-icon-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--a70-field);
+  border-radius: 6px;
+  background: #fffefb;
+  color: var(--a70-brown-dark);
+  cursor: pointer;
+}
+.tree-icon-button:hover {
+  background: var(--a70-mustard-tint);
+}
+.tree-icon-button:focus-visible,
+.tree-toggle:focus-visible {
+  outline: 2px solid var(--a70-red);
+  outline-offset: 2px;
+}
+.tree-icon-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--a70-red-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tree-toggle svg {
+  transition: transform 0.2s ease;
+}
+.tree-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.tree-toggle[disabled] {
+  cursor: default;
+}
+.tree-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--a70-mustard-tint);
+  color: var(--a70-brown-dark);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.tree-child-name .tree-badge {
+  margin-top: 0;
+}
+.tree-title div > .tree-badge {
+  display: table;
+}
+.tree-badge.is-inherited {
+  border-color: #c9a35a;
+  background: transparent;
+  font-weight: 600;
 }
 .tree-add {
   display: flex;
@@ -1502,8 +1618,67 @@ a.dashboard-task > svg {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .switch:after {
+  .switch:after,
+  .tree-toggle svg {
     transition: none;
+  }
+}
+
+/* Diálogo de categoría: nombre base, traducciones, "articoli" y posición. */
+.admin-dialog.category-dialog {
+  width: min(600px, calc(100% - 30px));
+}
+.admin-dialog .category-dialog-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.admin-dialog .category-dialog-translations {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--a70-field);
+  border-radius: 8px;
+}
+.admin-dialog .category-dialog-translations legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--a70-brown-dark);
+}
+.admin-dialog .category-dialog-translations > .category-dialog-hint {
+  margin: 0;
+}
+.category-translation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.admin-dialog .category-translation-field {
+  min-width: 0;
+  margin-top: 10px;
+}
+.category-translation-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-dialog .category-dialog-check {
+  align-items: flex-start;
+}
+.admin-dialog .category-dialog-check input {
+  margin-top: 3px;
+}
+.admin-dialog .category-dialog-check > span {
+  display: grid;
+  gap: 3px;
+  font-weight: 700;
+}
+@media (max-width: 520px) {
+  .category-translation-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1524,6 +1699,10 @@ a.dashboard-task > svg {
   color: var(--a70-red-text);
   font-size: 13px;
   font-weight: 700;
+}
+/* Cascada Categoria → Sottocategoria → Tema: sin lista (aún sin hijas) solo queda el botón. */
+.category-cascade .field-with-action > .field-action:only-child {
+  margin-top: 16px;
 }
 .field-action[disabled] {
   color: var(--muted);

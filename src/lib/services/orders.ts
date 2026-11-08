@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { Prisma } from "@/generated/prisma/client";
+import { activeCategoryBranchWhere } from "@/lib/category-tree";
 import { getDb } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-number";
 import { calculateCheckoutPricing } from "@/lib/payments/checkout-pricing";
@@ -88,7 +89,7 @@ export async function startCheckout(
     where: {
       id: { in: items.map((item) => item.productId) },
       status: "PUBLISHED",
-      category: { active: true },
+      category: activeCategoryBranchWhere,
     },
     select: { id: true, referenceCode: true, name: true, price: true, quantity: true, size: true },
   });
