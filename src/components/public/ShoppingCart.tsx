@@ -28,9 +28,8 @@ export function ShoppingCart({
   onRemove: (productId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [country, setCountry] = useState<ShippingCountry | "">(
-    shippingCountries.includes("IT") ? "IT" : shippingCountries[0] ?? "",
-  );
+  // Countries come in table order (Belgium first), so the first one is the default.
+  const [country, setCountry] = useState<ShippingCountry | "">(shippingCountries[0] ?? "");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const canPay = paymentsEnabled && shippingCountries.length > 0;

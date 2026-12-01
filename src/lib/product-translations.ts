@@ -9,11 +9,13 @@ import type { Locale } from "@/messages";
 export const productTranslationLocales = ["fr", "es", "en", "nl", "de"] as const;
 export type ProductTranslationLocale = (typeof productTranslationLocales)[number];
 
-export type ProductTranslationText = { name: string; description: string };
+export type ProductTranslationText = { name: string; description: string; material: string };
 export type ProductTranslations = Record<ProductTranslationLocale, ProductTranslationText>;
 
 export const productTranslationNameMaxLength = 200;
 export const productTranslationDescriptionMaxLength = 5000;
+/** Matches `products.material` and `product_translations.material` (VarChar(120)). */
+export const productTranslationMaterialMaxLength = 120;
 
 const catalogLocaleByLocale: Record<ProductTranslationLocale, CatalogLocale> = {
   fr: "FR",
@@ -34,34 +36,41 @@ export function fromCatalogLocale(locale: CatalogLocale): ProductTranslationLoca
 
 export function emptyProductTranslations(): ProductTranslations {
   return {
-    fr: { name: "", description: "" },
-    es: { name: "", description: "" },
-    en: { name: "", description: "" },
-    nl: { name: "", description: "" },
-    de: { name: "", description: "" },
+    fr: { name: "", description: "", material: "" },
+    es: { name: "", description: "", material: "" },
+    en: { name: "", description: "", material: "" },
+    nl: { name: "", description: "", material: "" },
+    de: { name: "", description: "", material: "" },
   };
 }
 
-type StoredTranslation = { locale: CatalogLocale; name: string | null; description: string | null };
+type StoredTranslation = {
+  locale: CatalogLocale;
+  name: string | null;
+  description: string | null;
+  material?: string | null;
+};
 
 /**
  * Picks the product text for `locale`. Each field falls back to the Italian
  * base value on its own when the translation is missing or blank.
  */
 export function localizeProductText(
-  base: { name: string; description: string | null },
+  base: { name: string; description: string | null; material?: string | null },
   translations: readonly StoredTranslation[],
   locale: Locale,
 ): ProductTranslationText {
-  const baseText = { name: base.name, description: base.description ?? "" };
+  const baseText = { name: base.name, description: base.description ?? "", material: base.material ?? "" };
   if (locale === "it") return baseText;
   const catalogLocale = toCatalogLocale(locale);
   const translation = translations.find((item) => item.locale === catalogLocale);
   const name = translation?.name?.trim();
   const description = translation?.description?.trim();
+  const material = translation?.material?.trim();
   return {
     name: name || baseText.name,
     description: description || baseText.description,
+    material: material || baseText.material,
   };
 }
 

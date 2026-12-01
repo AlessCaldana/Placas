@@ -47,6 +47,29 @@ describe("DeepL translation", () => {
     });
   });
 
+  it("reads the texts in the given source language and returns it unchanged", async () => {
+    vi.stubEnv("DEEPL_API_KEY", "abc:fx");
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { text: string[]; target_lang: string; source_lang?: string };
+      return new Response(
+        JSON.stringify({
+          translations: body.text.map((text) => ({ text: `${body.target_lang}:${text}`, detected_source_language: "EN" })),
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await translateTexts(["POP Naruto"], ["fr", "it"], "fr");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ source_lang: "FR", target_lang: "IT" });
+    expect(result).toEqual({ detected: "fr", translations: { fr: ["POP Naruto"], it: ["IT:POP Naruto"] } });
+    expect(parseTranslateInput({ texts: ["x"], targets: ["it"], source: "fr" })).toEqual({
+      texts: ["x"],
+      targets: ["it"],
+      source: "fr",
+    });
+    expect(parseTranslateInput({ texts: ["x"], targets: ["it"], source: "pt" })).toBeNull();
+  });
+
   it("turns DeepL errors into translation_failed", async () => {
     vi.stubEnv("DEEPL_API_KEY", "abc");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("quota", { status: 456 })));

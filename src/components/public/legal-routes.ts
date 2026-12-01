@@ -11,4 +11,4 @@ export const legalRoutes: Record<LegalDocumentId, string> = {
 };
 
 /** Date of the current version of the legal texts (ISO, UTC). */
-export const legalLastUpdated = "2026-10-12";
+export const legalLastUpdated = "2026-12-01";

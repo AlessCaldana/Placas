@@ -3,14 +3,19 @@ import { Brand } from "./Brand";
 import { Icon } from "@/components/ui/Icon";
 import { getRequestLocale } from "@/lib/locale";
 import { isStripeConfigured } from "@/lib/payments/stripe";
-import { CARRIERS } from "@/lib/shipping-carriers";
 import { translate } from "@/messages";
 import { whatsappGreeting, whatsappLink } from "@/lib/site";
 import type { SiteSettings } from "@/lib/services/site-settings";
 import { legalDocumentIds, legalRoutes } from "./legal-routes";
 
-/** Card brands Stripe Checkout takes by default (brand names, not translated). */
-const cardBrands = ["Visa", "Mastercard", "American Express"];
+/**
+ * Card brands promised in the footer (brand names, not translated). American
+ * Express is left out on purpose: its fees are too high for the shop.
+ */
+const cardBrands = ["Visa", "Mastercard"];
+
+/** Carrier named in the footer; the others are only a fallback (see the legal texts). */
+const footerCarrier = "Mondial Relay";
 
 export async function Footer({ settings }: { settings: SiteSettings }) {
   const locale = await getRequestLocale();
@@ -26,9 +31,8 @@ export async function Footer({ settings }: { settings: SiteSettings }) {
   const rights = t("footer.rights")
     .replace("{year}", String(new Date().getFullYear()))
     .replace("{name}", legal.legalName || settings.name);
-  // "bpost, Mondial Relay, … and DHL Express" with the "and" of each language.
+  // "Visa and Mastercard" with the "and" of each language.
   const list = (items: string[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
-  const carriers = list(CARRIERS.filter((carrier) => carrier.id !== "other").map((carrier) => carrier.name));
   // Only promised when online payments are really switched on.
   const paymentsEnabled = isStripeConfigured();
 
@@ -63,7 +67,6 @@ export async function Footer({ settings }: { settings: SiteSettings }) {
               <span className="footer-cards" aria-hidden="true">
                 <VisaMark />
                 <MastercardMark />
-                <AmexMark />
               </span>
               <span className="sr-only">. {t("footer.cards").replace("{cards}", list(cardBrands))}</span>
             </span>
@@ -71,7 +74,7 @@ export async function Footer({ settings }: { settings: SiteSettings }) {
         )}
         <p className="footer-trust-item">
           <Icon name="truck" size={18} />
-          <span>{t("footer.shipping").replace("{carriers}", carriers)}</span>
+          <span>{t("footer.shipping").replace("{carriers}", footerCarrier)}</span>
         </p>
       </div>
       <div className="footer-legal">
@@ -119,15 +122,6 @@ function MastercardMark() {
       <circle cx="15" cy="12" r="7" fill="#eb001b" />
       <circle cx="23" cy="12" r="7" fill="#f79e1b" />
       <path d="M19 6.2a7 7 0 0 1 0 11.6 7 7 0 0 1 0-11.6Z" fill="#ff5f00" />
-    </svg>
-  );
-}
-
-function AmexMark() {
-  return (
-    <svg className="footer-card" viewBox="0 0 38 24" focusable="false">
-      <rect width="38" height="24" rx="3" fill="#1f72cd" />
-      <text x="19" y="15.5" textAnchor="middle" fill="#fffdf7" fontFamily="Arial, Helvetica, sans-serif" fontSize="9" fontWeight="800" letterSpacing="0.3">AMEX</text>
     </svg>
   );
 }

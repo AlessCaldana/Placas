@@ -1,93 +1,63 @@
-// Testi delle pagine legali, in italiano (testo giuridicamente vincolante).
-// I dati del venditore arrivano da Impostazioni tramite `LegalContext`.
-// Le pagine nelle altre lingue mostrano titolo e nota tradotti (src/messages/index.ts).
-// Base normativa: diritto dell'Unione Europea (GDPR, Direttiva ePrivacy, Direttive
-// 2011/83/UE e (UE) 2019/771, Regolamenti Roma I e Bruxelles I bis), con legge belga
-// come legge del contratto, perché il venditore ha partita IVA belga.
+// Testi delle pagine legali in italiano (traduzione del testo francese, che è quello
+// giuridicamente vincolante). Base normativa: diritto dell'Unione Europea (GDPR,
+// Direttiva ePrivacy, Direttive 2011/83/UE e (UE) 2019/771, Regolamenti Roma I e
+// Bruxelles I bis), con legge belga come legge del contratto, perché il venditore
+// ha partita IVA belga.
 
 import { legalRoutes } from "@/components/public/legal-routes";
+import {
+  code,
+  emailRef,
+  fallbackCarriers,
+  h3,
+  link,
+  list,
+  p,
+  sellerIdentity,
+  strong,
+  withdrawalRecipient,
+  type LegalBlock,
+  type LegalContext,
+  type LegalDocuments,
+  type LegalInline,
+  type LegalSection,
+} from "./shared";
 
-export type LegalInline =
-  | string
-  | { kind: "link"; text: string; href: string }
-  | { kind: "code"; text: string }
-  | { kind: "strong"; text: string };
+const placeholder = "[dato in fase di registrazione]";
 
-export type LegalBlock =
-  | { kind: "p"; content: LegalInline[] }
-  | { kind: "list"; items: LegalInline[][] }
-  | { kind: "h3"; text: string };
-
-export type LegalSection = { id: string; title: string; blocks: LegalBlock[] };
-
-export type LegalContext = {
-  /** Ragione sociale o nome e cognome del titolare (o nome del negozio). */
-  holder: string;
-  shopName: string;
-  /** "" when not set. */
-  email: string;
-  vatNumber: string;
-  taxCode: string;
-  legalAddress: string;
-  pecEmail: string;
-  reaNumber: string;
-  /** WhatsApp contact, or null when the number is not configured. */
-  whatsapp: { label: string; href: string } | null;
-  /** Where the shop ships: Italy on/off and the names of the other countries. */
-  shipping: { italy: boolean; eu: string[]; world: string[] };
+const sellerLabels = {
+  holder: "Titolare",
+  address: "Sede legale",
+  vat: "Partita IVA",
+  taxCode: "Codice fiscale",
+  rea: "Numero REA",
+  pec: "PEC",
+  email: "Email",
+  whatsapp: "WhatsApp",
 };
 
-export const legalPlaceholder = "[dato in fase di registrazione]";
-
-const link = (text: string, href: string): LegalInline => ({ kind: "link", text, href });
-const code = (text: string): LegalInline => ({ kind: "code", text });
-const strong = (text: string): LegalInline => ({ kind: "strong", text });
-const p = (...content: LegalInline[]): LegalBlock => ({ kind: "p", content });
-const h3 = (text: string): LegalBlock => ({ kind: "h3", text });
-const list = (...items: (LegalInline | LegalInline[])[]): LegalBlock => ({
-  kind: "list",
-  items: items.map((item) => (Array.isArray(item) ? item : [item])),
-});
-
-function emailRef(ctx: LegalContext): LegalInline {
-  return ctx.email ? link(ctx.email, `mailto:${ctx.email}`) : legalPlaceholder;
-}
-
-/** "email … oppure WhatsApp (+39 …)" */
+/** "via email all'indirizzo … oppure su WhatsApp al numero …" */
 function contactChannels(ctx: LegalContext): LegalInline[] {
-  const channels: LegalInline[] = ["via email all'indirizzo ", emailRef(ctx)];
+  const channels: LegalInline[] = ["via email all'indirizzo ", emailRef(ctx, placeholder)];
   if (ctx.whatsapp) channels.push(" oppure su WhatsApp al numero ", link(ctx.whatsapp.label, ctx.whatsapp.href));
   return channels;
 }
 
-function sellerIdentity(ctx: LegalContext): LegalBlock {
-  const items: LegalInline[][] = [
-    [strong("Titolare: "), ctx.holder],
-    [strong("Sede legale: "), ctx.legalAddress || legalPlaceholder],
-    [strong("Partita IVA: "), ctx.vatNumber || legalPlaceholder],
-  ];
-  if (ctx.taxCode) items.push([strong("Codice fiscale: "), ctx.taxCode]);
-  if (ctx.reaNumber) items.push([strong("Numero REA: "), ctx.reaNumber]);
-  if (ctx.pecEmail) items.push([strong("PEC: "), link(ctx.pecEmail, `mailto:${ctx.pecEmail}`)]);
-  items.push([strong("Email: "), emailRef(ctx)]);
-  if (ctx.whatsapp) items.push([strong("WhatsApp: "), link(ctx.whatsapp.label, ctx.whatsapp.href)]);
-  return { kind: "list", items };
-}
+const otherCarriers = (ctx: LegalContext) => ctx.joinOr(fallbackCarriers);
 
 /** Modulo tipo di recesso (Allegato I, parte B, della Direttiva 2011/83/UE). */
 function withdrawalForm(ctx: LegalContext): LegalBlock[] {
-  const recipient = [ctx.holder, ctx.legalAddress || legalPlaceholder, ctx.email || legalPlaceholder].join(", ");
   return [
     h3("Modulo tipo di recesso"),
-    p("(compila e restituisci il presente modulo solo se desideri recedere dal contratto)"),
+    p("(compilare e restituire il presente modulo solo se si desidera recedere dal contratto)"),
     list(
-      `Destinatario: ${recipient}`,
+      `Destinatario: ${withdrawalRecipient(ctx, placeholder)}`,
       "Con la presente io/noi (*) notifico/notifichiamo (*) il recesso dal mio/nostro (*) contratto di vendita dei seguenti beni: …",
       "Ordinato il (*) / ricevuto il (*): …",
       "Numero d'ordine: …",
       "Nome del/dei consumatore/i: …",
       "Indirizzo del/dei consumatore/i: …",
-      "Firma del/dei consumatore/i (solo se il presente modulo è inviato in versione cartacea): …",
+      "Firma del/dei consumatore/i (solo se il presente modulo è notificato in versione cartacea): …",
       "Data: …",
     ),
     p("(*) Cancellare la dicitura inutile."),
@@ -98,12 +68,7 @@ const customsNotice = p(
   "Per le spedizioni fuori dall'Unione Europea il paese di destinazione può applicare dazi doganali, imposte di importazione (ad esempio l'IVA locale) e diritti di sdoganamento: sono a carico del destinatario e non sono compresi nel prezzo.",
 );
 
-function joinItalian(values: string[]): string {
-  if (values.length <= 1) return values.join("");
-  return `${values.slice(0, -1).join(", ")} e ${values[values.length - 1]}`;
-}
-
-export function privacyPolicy(ctx: LegalContext): LegalSection[] {
+function privacy(ctx: LegalContext): LegalSection[] {
   return [
     {
       id: "titolare",
@@ -112,7 +77,7 @@ export function privacyPolicy(ctx: LegalContext): LegalSection[] {
         p(
           `Questa informativa è resa ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 sulla protezione dei dati personali ("GDPR"), che si applica in tutta l'Unione Europea, a chi visita il sito ${ctx.shopName} e a chi vi effettua acquisti. Il titolare del trattamento dei dati personali è:`,
         ),
-        sellerIdentity(ctx),
+        sellerIdentity(ctx, sellerLabels, placeholder),
         p("Per qualsiasi domanda sul trattamento dei tuoi dati puoi scriverci ", ...contactChannels(ctx), "."),
       ],
     },
@@ -193,7 +158,7 @@ export function privacyPolicy(ctx: LegalContext): LegalSection[] {
           ],
           [
             strong("corrieri"),
-            ", per consegnare il pacco (a seconda della spedizione, ad esempio bpost, Mondial Relay, DPD, GLS, FedEx, UPS, DHL Express o altri corrieri), che ricevono nome, indirizzo e, se necessario, telefono ed email;",
+            `, per consegnare il pacco (di norma Mondial Relay; se la spedizione con Mondial Relay non è possibile, un altro corriere come ${otherCarriers(ctx)}), che ricevono nome, indirizzo e, se necessario, telefono ed email;`,
           ],
           [
             strong("fornitori di hosting e di servizi informatici"),
@@ -299,7 +264,7 @@ export function privacyPolicy(ctx: LegalContext): LegalSection[] {
   ];
 }
 
-export function cookiePolicy(ctx: LegalContext): LegalSection[] {
+function cookie(ctx: LegalContext): LegalSection[] {
   return [
     {
       id: "cosa-sono",
@@ -388,15 +353,12 @@ export function cookiePolicy(ctx: LegalContext): LegalSection[] {
   ];
 }
 
-export function salesConditions(ctx: LegalContext): LegalSection[] {
+function sales(ctx: LegalContext): LegalSection[] {
   return [
     {
       id: "venditore",
       title: "Venditore",
-      blocks: [
-        p(`I prodotti presentati sul sito ${ctx.shopName} sono venduti da:`),
-        sellerIdentity(ctx),
-      ],
+      blocks: [p(`I prodotti presentati sul sito ${ctx.shopName} sono venduti da:`), sellerIdentity(ctx, sellerLabels, placeholder)],
     },
     {
       id: "ambito",
@@ -408,6 +370,9 @@ export function salesConditions(ctx: LegalContext): LegalSection[] {
         p(
           "Se acquisti come consumatore ti spettano in ogni caso le tutele previste dal diritto dell'Unione Europea, in particolare dalla Direttiva 2011/83/UE sui diritti dei consumatori e dalla Direttiva (UE) 2019/771 sulla vendita di beni, come recepite nelle leggi nazionali (ad esempio il Code de droit économique in Belgio e il Codice del Consumo, D.Lgs. 206/2005, in Italia). Queste condizioni non limitano tali tutele.",
         ),
+        p(
+          "Le condizioni sono redatte in francese e tradotte nelle altre lingue del sito. In caso di differenze tra le versioni prevale il testo francese, fatte salve le norme imperative a tutela dei consumatori.",
+        ),
       ],
     },
     {
@@ -415,7 +380,7 @@ export function salesConditions(ctx: LegalContext): LegalSection[] {
       title: "Prodotti",
       blocks: [
         p(
-          "Vendiamo targhe decorative. Misure, materiale, prezzo e disponibilità sono indicati nella scheda di ciascun prodotto. Le immagini sono rappresentative: colori e dettagli possono variare leggermente a seconda dello schermo.",
+          "Vendiamo targhe decorative e altri articoli da regalo. Misure, materiale, prezzo e disponibilità sono indicati nella scheda di ciascun prodotto. Le immagini sono rappresentative: colori e dettagli possono variare leggermente a seconda dello schermo.",
         ),
       ],
     },
@@ -517,11 +482,7 @@ export function salesConditions(ctx: LegalContext): LegalSection[] {
       id: "reclami",
       title: "Reclami e risoluzione delle controversie",
       blocks: [
-        p(
-          "Per qualsiasi reclamo scrivici ",
-          ...contactChannels(ctx),
-          ": cercheremo una soluzione il prima possibile.",
-        ),
+        p("Per qualsiasi reclamo scrivici ", ...contactChannels(ctx), ": cercheremo una soluzione il prima possibile."),
         p(
           "Se non troviamo un accordo puoi rivolgerti a un organismo di risoluzione alternativa delle controversie (ADR) riconosciuto nel tuo paese o in quello del venditore. Ad esempio:",
         ),
@@ -560,11 +521,11 @@ export function salesConditions(ctx: LegalContext): LegalSection[] {
   ];
 }
 
-export function shippingAndReturns(ctx: LegalContext): LegalSection[] {
+function shipping(ctx: LegalContext): LegalSection[] {
   const zones: LegalInline[][] = [];
-  if (ctx.shipping.italy) zones.push([strong("Italia")]);
-  if (ctx.shipping.eu.length) zones.push([strong("Unione Europea"), `: ${joinItalian(ctx.shipping.eu)}.`]);
-  if (ctx.shipping.world.length) zones.push([strong("Resto del mondo"), `: ${joinItalian(ctx.shipping.world)}.`]);
+  if (ctx.shipping.home) zones.push([strong(ctx.shipping.home)]);
+  if (ctx.shipping.foreign.length) zones.push([strong("Paesi esteri"), `: ${ctx.joinList(ctx.shipping.foreign)}.`]);
+  if (ctx.shipping.world.length) zones.push([strong("Resto del mondo"), `: ${ctx.joinList(ctx.shipping.world)}.`]);
 
   return [
     {
@@ -582,7 +543,7 @@ export function shippingAndReturns(ctx: LegalContext): LegalSection[] {
       title: "Costi di spedizione",
       blocks: [
         p(
-          "Il costo dipende dal paese di destinazione e dal peso del pacco (cioè da quante e quali targhe ordini) ed è indicato nella pagina di pagamento con la voce «Spedizione e gestione», prima che tu confermi l'ordine. Gli ordini troppo grandi per un solo pacco si concordano su WhatsApp.",
+          "Il costo dipende dal paese di destinazione e dal peso del pacco (cioè da quanti e quali articoli ordini) ed è indicato nella pagina di pagamento con la voce «Spedizione e gestione», prima che tu confermi l'ordine. Gli ordini troppo grandi per un solo pacco si concordano su WhatsApp.",
         ),
         ...(ctx.shipping.world.length ? [customsNotice] : []),
       ],
@@ -595,7 +556,7 @@ export function shippingAndReturns(ctx: LegalContext): LegalSection[] {
           "Di solito prepariamo e affidiamo il pacco al corriere entro 2–5 giorni lavorativi dal pagamento. È un'indicazione orientativa: nei periodi di maggiore richiesta può servire qualche giorno in più.",
         ),
         p(
-          "A questo si aggiungono i tempi del corriere, che dipendono dalla destinazione. A seconda della spedizione ci affidiamo, ad esempio, a bpost, Mondial Relay, DPD, GLS, FedEx, UPS, DHL Express o ad altri corrieri. Salvo diverso accordo, la consegna avviene comunque entro 30 giorni dalla conclusione del contratto (art. 18 della Direttiva 2011/83/UE).",
+          `Spediamo con Mondial Relay. Solo se la spedizione con Mondial Relay non è possibile ci affidiamo a un altro corriere (${otherCarriers(ctx)}). A questo si aggiungono i tempi del corriere, che dipendono dalla destinazione. Salvo diverso accordo, la consegna avviene comunque entro 30 giorni dalla conclusione del contratto (art. 18 della Direttiva 2011/83/UE).`,
         ),
       ],
     },
@@ -603,9 +564,7 @@ export function shippingAndReturns(ctx: LegalContext): LegalSection[] {
       id: "tracciamento",
       title: "Avviso di spedizione e tracciamento",
       blocks: [
-        p(
-          "Quando il pacco parte ti avvisiamo su WhatsApp o via email con il nome del corriere e il codice di tracciamento.",
-        ),
+        p("Quando il pacco parte ti avvisiamo su WhatsApp o via email con il nome del corriere e il codice di tracciamento."),
         p(
           "Puoi controllare lo stato dell'ordine in qualsiasi momento nella pagina ",
           link("Traccia ordine", "/traccia-ordine"),
@@ -647,3 +606,5 @@ export function shippingAndReturns(ctx: LegalContext): LegalSection[] {
     },
   ];
 }
+
+export const legalIt: LegalDocuments = { privacy, cookie, sales, shipping };

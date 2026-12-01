@@ -66,13 +66,20 @@ export const demoProducts: DemoProduct[] = [
 export type AdminState = "published" | "unavailable" | "draft";
 
 export type AdminProduct = {
+  /** Name shown first: the French one when written, otherwise the Italian base name. */
   name: string;
+  /** Italian base name, when it differs from `name`. */
+  italianName?: string;
   reference: string;
   imageUrl?: string | null;
   category: string;
+  /** Paths of the second locations, if any. */
+  extraCategories?: string[];
   price: number;
   size: string;
   qty: number | null;
+  /** Times the product page was opened on the public site. */
+  views?: number;
   state: AdminState;
 };
 

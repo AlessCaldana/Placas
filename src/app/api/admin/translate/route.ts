@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!input) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
 
   try {
-    return NextResponse.json(await translateTexts(input.texts, input.targets));
+    return NextResponse.json(await translateTexts(input.texts, input.targets, input.source));
   } catch (error) {
     if (error instanceof TranslationError && error.code === "translation_not_configured") {
       return NextResponse.json({ error: error.code }, { status: 503 });

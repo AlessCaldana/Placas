@@ -13,7 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useLocale } from "@/components/ui/LocaleProvider";
 import { languages as localeLanguages } from "@/components/ui/LocaleSwitcher";
 import { Flag } from "@/components/ui/Flag";
-import { autoTranslate, translateErrorKey } from "./translate-api";
+import { adminSourceLocale, autoTranslate, translateErrorKey } from "./translate-api";
 import type { Locale } from "@/messages";
 import {
   compareCategoryNames,
@@ -28,6 +28,7 @@ import { cascadeFor, childrenOf, deepestChoice } from "@/lib/category-navigation
 import type { AdminProductDetails } from "@/lib/services/products";
 import type { AdminCategory } from "@/lib/services/categories";
 import {
+  composeProductSize,
   defaultProductPrices,
   defaultProductSizes,
   getProductOptionSnapshot,
@@ -41,6 +42,7 @@ import {
   emptyProductTranslations,
   productTranslationDescriptionMaxLength,
   productTranslationLocales,
+  productTranslationMaterialMaxLength,
   productTranslationNameMaxLength,
   type ProductTranslationLocale,
   type ProductTranslationText,
@@ -48,6 +50,20 @@ import {
 } from "@/lib/product-translations";
 import { CategoryDialog, type CategoryDialogHandle } from "./CategoryDialog";
 import { createCategoryRequest } from "./category-api";
+
+/** Text fields that exist in every language. */
+const textFields = ["name", "description", "material"] as const;
+
+/**
+ * Languages in the tabs. French is written in the main fields and Italian (the
+ * site's base text) right below them, so neither has a tab.
+ */
+const tabLocales = productTranslationLocales.filter(
+  (locale): locale is Exclude<ProductTranslationLocale, "fr"> => locale !== adminSourceLocale,
+);
+type TabLocale = (typeof tabLocales)[number];
+
+const emptyText = (): ProductTranslationText => ({ name: "", description: "", material: "" });
 
 const states = [
   { value: "draft", label: "admin.status.draft", hint: "admin.form.draftHint" },
@@ -78,10 +94,17 @@ function categoriesFor(
     : databaseConfigured
       ? []
       : initialCategories();
-  if (product?.categoryId && !cats.some((cat) => cat.id === product.categoryId)) {
+  const saved = product
+    ? [
+        ...(product.categoryId ? [{ id: product.categoryId, path: product.categoryPath }] : []),
+        ...product.extraCategoryIds.map((id, index) => ({ id, path: product.extraCategoryPaths[index] ?? [] })),
+      ]
+    : [];
+  for (const { id, path } of saved) {
+    if (cats.some((cat) => cat.id === id)) continue;
     cats.push({
-      id: product.categoryId,
-      name: product.categoryPath.join(" › ") || product.categoryId,
+      id,
+      name: path.join(" › ") || id,
       parentId: null,
       active: true,
       countsAsItems: false,
@@ -89,6 +112,108 @@ function categoriesFor(
     });
   }
   return cats;
+}
+
+type Levels = [string, string, string];
+
+/**
+ * The three selects Category → Subcategory → Theme, used for the main category
+ * and for the second location. `onNew` opens the new-category dialog below the
+ * given parent (null = a new top category).
+ */
+function CategoryCascade({
+  idPrefix,
+  cats,
+  levels,
+  onChoose,
+  onNew,
+  required,
+  error,
+  emptyTopLabel,
+}: {
+  idPrefix: string;
+  cats: Cat[];
+  levels: Levels;
+  onChoose: (level: 0 | 1 | 2, value: string) => void;
+  onNew: (parentId: string | null) => void;
+  required: boolean;
+  error?: string;
+  emptyTopLabel: string;
+}) {
+  const { t } = useLocale();
+  const [category, sub, theme] = levels;
+  // Base names, as Flavio writes them (the panel does not translate categories).
+  const tops = childrenOf(null, cats).sort(compareCategoryNames);
+  const subs = category ? childrenOf(category, cats).sort(compareCategoryNames) : [];
+  const themes = sub ? childrenOf(sub, cats).sort(compareCategoryNames) : [];
+  const errorId = `${idPrefix}-category-error`;
+
+  return (
+    <div className="form-row three category-cascade">
+      <div className="field-with-action">
+        <label>
+          <span>{t("admin.form.category")}{required && <b className="required-mark" aria-hidden="true">*</b>}</span>
+          <select
+            value={category}
+            onChange={(e) => onChoose(0, e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+          >
+            <option value="">{emptyTopLabel}</option>
+            {tops.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {error && <small className="field-inline-error" id={errorId} role="alert">{error}</small>}
+        </label>
+        <button type="button" className="field-action" onClick={() => onNew(null)}>
+          <Icon name="plus" size={16} /> {t("admin.form.newCategory")}
+        </button>
+      </div>
+      {category && (
+        <div className="field-with-action">
+          {subs.length > 0 && (
+            <label>
+              {t("admin.form.subcategory")}
+              <select value={sub} onChange={(e) => onChoose(1, e.target.value)}>
+                <option value="">{t("admin.form.none")}</option>
+                {subs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className="field-action" onClick={() => onNew(category)}>
+            <Icon name="plus" size={16} /> {t("admin.form.newSubcategory")}
+          </button>
+        </div>
+      )}
+      {sub && (
+        <div className="field-with-action">
+          {themes.length > 0 && (
+            <label>
+              {t("admin.form.theme")}
+              <select value={theme} onChange={(e) => onChoose(2, e.target.value)}>
+                <option value="">{t("admin.form.noTheme")}</option>
+                {themes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className="field-action" onClick={() => onNew(sub)}>
+            <Icon name="plus" size={16} /> {t("admin.form.newTheme")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ProductForm({
@@ -104,10 +229,13 @@ export function ProductForm({
     categoriesFor(initialProduct, initialDatabaseCategories, databaseConfigured),
   );
   // Cascade Categoria → Sottocategoria → Tema, preselected from the saved category.
-  const [levels, setLevels] = useState<[string, string, string]>(() =>
-    cascadeFor(initialProduct?.categoryId, cats),
+  const [levels, setLevels] = useState<Levels>(() => cascadeFor(initialProduct?.categoryId, cats));
+  // Second location (optional): another branch where the product also appears.
+  const [extraLevels, setExtraLevels] = useState<Levels>(() =>
+    cascadeFor(initialProduct?.extraCategoryIds[0], cats),
   );
-  const [category, sub, theme] = levels;
+  // Which cascade the new-category dialog adds to.
+  const newCategoryTarget = useRef<"main" | "extra">("main");
   const savedOptions = useSyncExternalStore(
     subscribeToProductOptions,
     getProductOptionSnapshot,
@@ -125,6 +253,8 @@ export function ProductForm({
     : [Number(selectedPrice), ...prices];
   const [activeOption, setActiveOption] = useState<"size" | "price" | null>(null);
   const [optionDraft, setOptionDraft] = useState("");
+  // Length, width and (optional) height of a new size, in cm.
+  const [sizeDraft, setSizeDraft] = useState({ length: "", width: "", height: "" });
   const [optionError, setOptionError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -134,12 +264,18 @@ export function ProductForm({
   const [saveMessage, setSaveMessage] = useState("");
   // Code the product is stored under: it changes when the code is edited and saved.
   const [savedReference, setSavedReference] = useState(initialProduct?.referenceCode ?? "");
+  // `translations.fr` holds the main (French) fields; the other languages are in the tabs.
   const [translations, setTranslations] = useState<ProductTranslations>(
     () => initialProduct?.translations ?? emptyProductTranslations(),
   );
-  const [translationLocale, setTranslationLocale] = useState<ProductTranslationLocale>(
-    productTranslationLocales[0],
-  );
+  // Italian = the product's own name/description/material (base text of the site).
+  const [italian, setItalian] = useState<ProductTranslationText>(() => ({
+    name: initialProduct?.name ?? "",
+    description: initialProduct?.description ?? "",
+    material: initialProduct?.material ?? "",
+  }));
+  const [translationLocale, setTranslationLocale] = useState<TabLocale>(tabLocales[0]);
+  const french = translations.fr;
   const dialog = useRef<CategoryDialogHandle>(null);
   const optionDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -153,10 +289,10 @@ export function ProductForm({
     }
   }, [activeOption]);
 
-  // Base names, as Flavio writes them (the panel does not translate categories).
-  const tops = childrenOf(null, cats).sort(compareCategoryNames);
-  const subs = category ? childrenOf(category, cats).sort(compareCategoryNames) : [];
-  const themes = sub ? childrenOf(sub, cats).sort(compareCategoryNames) : [];
+  const mainCategoryId = deepestChoice(levels);
+  const extraCategoryId = deepestChoice(extraLevels);
+  // The second location only counts when it is a different place.
+  const sameLocation = Boolean(extraCategoryId && extraCategoryId === mainCategoryId);
 
   function clearFieldError(name: string) {
     setFieldErrors((errors) => {
@@ -172,53 +308,62 @@ export function ProductForm({
   const [translateMessage, setTranslateMessage] = useState("");
 
   /**
-   * Fills the other languages from the name and description, written in any
-   * language. If they were not written in Italian, the Italian translation goes
-   * into the main fields (the site's base text) and the original into its tab.
+   * Translates the French fields (or, when they are empty, the Italian ones)
+   * into the other languages. Empty fields are filled; written ones are replaced
+   * only with `overwrite`. Returns the new texts, or the message key of the error.
    */
-  async function translateProduct(form: HTMLFormElement | null) {
-    if (!form || translating) return;
-    const nameInput = form.elements.namedItem("name") as HTMLInputElement | null;
-    const descriptionInput = form.elements.namedItem("description") as HTMLTextAreaElement | null;
-    const sources = [
-      { field: "name" as const, input: nameInput, text: nameInput?.value.trim() ?? "" },
-      { field: "description" as const, input: descriptionInput, text: descriptionInput?.value.trim() ?? "" },
-    ].filter((source) => source.text);
-    if (!sources.length) {
-      setTranslateMessage(t("admin.translate.emptySource"));
-      return;
+  async function computeTranslations(
+    currentItalian: ProductTranslationText,
+    currentTranslations: ProductTranslations,
+    overwrite: boolean,
+  ): Promise<
+    | { ok: true; italian: ProductTranslationText; translations: ProductTranslations; source: Locale }
+    | { ok: false; messageKey: string }
+  > {
+    const frenchText = currentTranslations.fr;
+    const hasFrench = textFields.some((field) => frenchText[field].trim());
+    const source: Locale = hasFrench ? adminSourceLocale : "it";
+    const base = hasFrench ? frenchText : currentItalian;
+    const fields = textFields.filter((field) => base[field].trim());
+    if (!fields.length) return { ok: false, messageKey: "admin.translate.emptySource" };
+    const result = await autoTranslate(fields.map((field) => base[field].trim()), source);
+    if (!result.ok) return { ok: false, messageKey: translateErrorKey(result.error) };
+    const translated = result.value.translations;
+    const fill = (current: ProductTranslationText, locale: Locale): ProductTranslationText => {
+      const entry = { ...current };
+      fields.forEach((field, index) => {
+        const value = translated[locale]?.[index] ?? "";
+        if (value && (overwrite || !entry[field].trim())) entry[field] = value;
+      });
+      return entry;
+    };
+    const nextTranslations = { ...currentTranslations };
+    for (const locale of productTranslationLocales) {
+      if (locale !== source) nextTranslations[locale] = fill(currentTranslations[locale], locale);
     }
+    return {
+      ok: true,
+      italian: source === "it" ? currentItalian : fill(currentItalian, "it"),
+      translations: nextTranslations,
+      source,
+    };
+  }
+
+  /** "Traduire automatiquement": French → Italian and the other languages. */
+  async function translateProduct() {
+    if (translating) return;
     setTranslating(true);
     setTranslateMessage("");
-    const result = await autoTranslate(sources.map((source) => source.text));
+    const result = await computeTranslations(italian, translations, overwriteTranslations);
     setTranslating(false);
     if (!result.ok) {
-      setTranslateMessage(t(translateErrorKey(result.error)));
+      setTranslateMessage(t(result.messageKey));
       return;
     }
-    const { detected, translations: translated } = result.value;
-    const textFor = (locale: Locale, index: number) =>
-      locale === detected ? sources[index].text : translated[locale]?.[index] ?? "";
-    if (detected && detected !== "it") {
-      sources.forEach((source, index) => {
-        if (source.input) source.input.value = textFor("it", index);
-      });
-      clearFieldError("name");
-    }
-    setTranslations((current) => {
-      const next = { ...current };
-      for (const locale of productTranslationLocales) {
-        const entry = { ...next[locale] };
-        sources.forEach((source, index) => {
-          const value = textFor(locale, index);
-          if (value && (overwriteTranslations || !entry[source.field].trim())) entry[source.field] = value;
-        });
-        next[locale] = entry;
-      }
-      return next;
-    });
-    const from = detected ? localeLanguages[detected].name : "—";
-    setTranslateMessage(t("admin.translate.done").replace("{from}", from));
+    setItalian(result.italian);
+    setTranslations(result.translations);
+    clearFieldError("name");
+    setTranslateMessage(t("admin.translate.done").replace("{from}", localeLanguages[result.source].name));
   }
 
   function updateTranslation(
@@ -232,14 +377,18 @@ export function ProductForm({
     }));
   }
 
-  function translationTabId(locale: ProductTranslationLocale) {
+  function updateItalian(field: keyof ProductTranslationText, text: string) {
+    setItalian((current) => ({ ...current, [field]: text }));
+  }
+
+  function translationTabId(locale: TabLocale) {
     return `product-translation-tab-${locale}`;
   }
 
   function onTranslationTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const items = productTranslationLocales;
+    const items = tabLocales;
     const index = items.indexOf(translationLocale);
-    let next: ProductTranslationLocale | null = null;
+    let next: TabLocale | null = null;
     if (event.key === "ArrowRight") next = items[(index + 1) % items.length];
     else if (event.key === "ArrowLeft") next = items[(index - 1 + items.length) % items.length];
     else if (event.key === "Home") next = items[0];
@@ -250,15 +399,26 @@ export function ProductForm({
     document.getElementById(translationTabId(next))?.focus();
   }
 
-  /** Chooses `value` at `level` (0-2) and clears the levels below it. */
+  /** `levels` with `value` at `level` (0-2) and the levels below it cleared. */
+  function withLevel(current: Levels, level: 0 | 1 | 2, value: string): Levels {
+    const next: Levels = [...current];
+    next[level] = value;
+    for (let below = level + 1; below < next.length; below += 1) next[below] = "";
+    return next;
+  }
+
   function chooseLevel(level: 0 | 1 | 2, value: string) {
-    setLevels((current) => {
-      const next: [string, string, string] = [...current];
-      next[level] = value;
-      for (let below = level + 1; below < next.length; below += 1) next[below] = "";
-      return next;
-    });
+    setLevels((current) => withLevel(current, level, value));
     clearFieldError("category");
+  }
+
+  function chooseExtraLevel(level: 0 | 1 | 2, value: string) {
+    setExtraLevels((current) => withLevel(current, level, value));
+  }
+
+  function openNewCategory(target: "main" | "extra", parentId: string | null) {
+    newCategoryTarget.current = target;
+    dialog.current?.open(parentId);
   }
 
   // New category from the form: saved right away (the product only sends its id).
@@ -268,12 +428,17 @@ export function ProductForm({
       : { ...c, id: nextLocalCatId(cats) };
     const next = [...cats, saved];
     setCats(next);
-    setLevels(cascadeFor(saved.id, next));
-    clearFieldError("category");
+    if (newCategoryTarget.current === "extra") {
+      setExtraLevels(cascadeFor(saved.id, next));
+    } else {
+      setLevels(cascadeFor(saved.id, next));
+      clearFieldError("category");
+    }
   }
 
   function openOptionDialog(option: "size" | "price") {
     setOptionDraft("");
+    setSizeDraft({ length: "", width: "", height: "" });
     setOptionError("");
     setActiveOption(option);
   }
@@ -281,8 +446,8 @@ export function ProductForm({
   function addProductOption(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (activeOption === "size") {
-      const size = normalizeProductSize(optionDraft);
-      if (!optionDraft.trim()) return setOptionError(t("admin.form.optionRequired"));
+      if (!sizeDraft.length.trim() && !sizeDraft.width.trim()) return setOptionError(t("admin.form.optionRequired"));
+      const size = composeProductSize(sizeDraft.length, sizeDraft.width, sizeDraft.height);
       if (!size) return setOptionError(t("admin.form.sizeInvalid"));
       const existing = sizes.find((value) => {
         const normalizedExisting = normalizeProductSize(value);
@@ -322,10 +487,11 @@ export function ProductForm({
     const form = event.currentTarget;
     const formData = new FormData(form);
     const value = (name: string) => String(formData.get(name) ?? "").trim();
-    const categoryId = deepestChoice(levels);
+    const categoryId = mainCategoryId;
     const errors: Record<string, string> = {};
     const requiredError = t("admin.form.requiredField");
-    const name = value("name");
+    // The French name is written in the main field; the Italian one may still be empty.
+    const name = (french.name || italian.name).trim();
     const reference = value("reference");
     const size = value("size");
     const priceText = value("price").replace(",", ".");
@@ -352,28 +518,48 @@ export function ProductForm({
       return;
     }
 
+    setSaving(true);
+    // Italian left empty: translate the French text now (only empty fields are
+    // filled). Without the translation service the French text is used as base.
+    let savedItalian = italian;
+    let savedTranslations = translations;
+    if (!italian.name.trim() && french.name.trim()) {
+      const filled = await computeTranslations(italian, translations, false);
+      if (filled.ok) {
+        savedItalian = filled.italian;
+        savedTranslations = filled.translations;
+        setItalian(filled.italian);
+        setTranslations(filled.translations);
+      } else {
+        savedItalian = {
+          name: french.name,
+          description: italian.description || french.description,
+          material: italian.material || french.material,
+        };
+      }
+    }
+
     const product = {
       referenceCode: value("reference"),
-      name: value("name"),
-      description: value("description"),
+      name: savedItalian.name.trim(),
+      description: savedItalian.description.trim(),
       // The deepest level chosen (category, subcategory or theme); none for a draft.
       categoryId,
+      // Second location; always sent, so clearing it removes the stored one.
+      extraCategoryIds: extraCategoryId && !sameLocation ? [extraCategoryId] : [],
       brand: value("brand"),
       model: value("model"),
       size,
       price: value("price"),
       quantity: value("qty"),
-      material: value("material"),
+      material: savedItalian.material.trim(),
       status: selectedStatus.toLocaleUpperCase("en"),
       showOnHero,
-      // Always send all four languages with both fields: a missing field would clear it.
+      // Always send every language with all fields: a missing field would clear it.
       translations: Object.fromEntries(
         productTranslationLocales.map((locale) => [
           locale,
-          {
-            name: translations[locale].name.trim(),
-            description: translations[locale].description.trim(),
-          },
+          Object.fromEntries(textFields.map((field) => [field, savedTranslations[locale][field].trim()])),
         ]),
       ) as ProductTranslations,
     };
@@ -382,7 +568,6 @@ export function ProductForm({
     for (const entry of formData.getAll("photos")) {
       if (entry instanceof File && entry.size > 0) requestBody.append("photos", entry);
     }
-    setSaving(true);
     try {
       const response = await fetch(
         initialProduct
@@ -428,9 +613,11 @@ export function ProductForm({
       if (!initialProduct) {
         form.reset();
         setLevels(["", "", ""]);
+        setExtraLevels(["", "", ""]);
         setShowOnHero(false);
         setTranslations(emptyProductTranslations());
-        setTranslationLocale(productTranslationLocales[0]);
+        setItalian(emptyText());
+        setTranslationLocale(tabLocales[0]);
       }
       setSaveMessage(t("admin.form.saveSuccess"));
     } catch {
@@ -475,11 +662,16 @@ export function ProductForm({
               <span>{t("admin.products.name")}{!isDraft && <b className="required-mark" aria-hidden="true">*</b>}</span>
               <input
                 name="name"
-                placeholder="Es. BMW S1000RR — Garage Edition"
-                defaultValue={initialProduct?.name}
+                lang={adminSourceLocale}
+                placeholder="Ex. BMW S1000RR — Garage Edition"
+                value={french.name}
+                maxLength={productTranslationNameMaxLength}
                 aria-invalid={Boolean(fieldErrors.name)}
                 aria-describedby={fieldErrors.name ? "product-name-error" : undefined}
-                onChange={() => clearFieldError("name")}
+                onChange={(event) => {
+                  updateTranslation(adminSourceLocale, "name", event.target.value);
+                  clearFieldError("name");
+                }}
               />
               {fieldErrors.name && <small className="field-inline-error" id="product-name-error" role="alert">{fieldErrors.name}</small>}
             </label>
@@ -499,94 +691,69 @@ export function ProductForm({
               {t("admin.form.description")}
               <textarea
                 name="description"
+                lang={adminSourceLocale}
                 placeholder={t("admin.form.descriptionPlaceholder")}
-                defaultValue={initialProduct?.description}
+                value={french.description}
+                maxLength={productTranslationDescriptionMaxLength}
+                onChange={(event) => updateTranslation(adminSourceLocale, "description", event.target.value)}
               />
             </label>
-            <div className="form-row three category-cascade">
-              <div className="field-with-action">
-                <label>
-                  <span>{t("admin.form.category")}{!isDraft && <b className="required-mark" aria-hidden="true">*</b>}</span>
-                  <select
-                    name="category"
-                    value={category}
-                    onChange={(e) => chooseLevel(0, e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.category)}
-                    aria-describedby={fieldErrors.category ? "product-category-error" : undefined}
-                  >
-                    <option value="">{t("admin.form.selectCategory")}</option>
-                    {tops.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.category && <small className="field-inline-error" id="product-category-error" role="alert">{fieldErrors.category}</small>}
-                </label>
-                <button
-                  type="button"
-                  className="field-action"
-                  onClick={() => dialog.current?.open()}
-                >
-                  <Icon name="plus" size={16} /> {t("admin.form.newCategory")}
-                </button>
-              </div>
-              {category && (
-                <div className="field-with-action">
-                  {subs.length > 0 && (
-                    <label>
-                      {t("admin.form.subcategory")}
-                      <select
-                        name="subcategory"
-                        value={sub}
-                        onChange={(e) => chooseLevel(1, e.target.value)}
-                      >
-                        <option value="">{t("admin.form.none")}</option>
-                        {subs.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <button
-                    type="button"
-                    className="field-action"
-                    onClick={() => dialog.current?.open(category)}
-                  >
-                    <Icon name="plus" size={16} /> {t("admin.form.newSubcategory")}
-                  </button>
-                </div>
-              )}
-              {sub && (
-                <div className="field-with-action">
-                  {themes.length > 0 && (
-                    <label>
-                      {t("admin.form.theme")}
-                      <select
-                        name="theme"
-                        value={theme}
-                        onChange={(e) => chooseLevel(2, e.target.value)}
-                      >
-                        <option value="">{t("admin.form.noTheme")}</option>
-                        {themes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <button
-                    type="button"
-                    className="field-action"
-                    onClick={() => dialog.current?.open(sub)}
-                  >
-                    <Icon name="plus" size={16} /> {t("admin.form.newTheme")}
-                  </button>
-                </div>
-              )}
+            <div className="product-italian-block" role="group" aria-labelledby="product-italian-title">
+              <h3 id="product-italian-title">
+                <span aria-hidden="true"><Flag locale="it" /></span> {t("admin.form.italianVersion")}
+              </h3>
+              <p>{t("admin.form.italianHint")}</p>
+              <label>
+                {t("admin.form.italianName")}
+                <input
+                  lang="it"
+                  value={italian.name}
+                  maxLength={productTranslationNameMaxLength}
+                  onChange={(event) => updateItalian("name", event.target.value)}
+                />
+              </label>
+              <label>
+                {t("admin.form.italianDescription")}
+                <textarea
+                  lang="it"
+                  value={italian.description}
+                  maxLength={productTranslationDescriptionMaxLength}
+                  onChange={(event) => updateItalian("description", event.target.value)}
+                />
+              </label>
+              <label>
+                {t("admin.form.italianMaterial")}
+                <input
+                  lang="it"
+                  value={italian.material}
+                  maxLength={productTranslationMaterialMaxLength}
+                  onChange={(event) => updateItalian("material", event.target.value)}
+                />
+              </label>
+            </div>
+            <CategoryCascade
+              idPrefix="product"
+              cats={cats}
+              levels={levels}
+              onChoose={chooseLevel}
+              onNew={(parentId) => openNewCategory("main", parentId)}
+              required={!isDraft}
+              error={fieldErrors.category}
+              emptyTopLabel={t("admin.form.selectCategory")}
+            />
+            <div className="product-second-location" role="group" aria-labelledby="product-second-location-title">
+              <h3 id="product-second-location-title">{t("admin.form.secondLocation")}</h3>
+              <p>{t("admin.form.secondLocationHint")}</p>
+              <CategoryCascade
+                idPrefix="product-extra"
+                cats={cats}
+                levels={extraLevels}
+                onChoose={chooseExtraLevel}
+                onNew={(parentId) => openNewCategory("extra", parentId)}
+                required={false}
+                emptyTopLabel={t("admin.form.secondLocationNone")}
+              />
+              {sameLocation && <p className="field-error" role="note">{t("admin.form.secondLocationSame")}</p>}
             </div>
             <div className="form-row">
               <label>
@@ -679,7 +846,14 @@ export function ProductForm({
             </div>
             <label>
               {t("admin.form.material")}
-                <input name="material" placeholder="Es. Alluminio" defaultValue={initialProduct?.material} />
+              <input
+                name="material"
+                lang={adminSourceLocale}
+                placeholder="Ex. Aluminium"
+                value={french.material}
+                maxLength={productTranslationMaterialMaxLength}
+                onChange={(event) => updateTranslation(adminSourceLocale, "material", event.target.value)}
+              />
             </label>
           </section>
 
@@ -692,7 +866,7 @@ export function ProductForm({
                 <button
                   type="button"
                   className="btn btn-light"
-                  onClick={(event) => void translateProduct(event.currentTarget.form)}
+                  onClick={() => void translateProduct()}
                   disabled={translating}
                   aria-busy={translating}
                 >
@@ -716,11 +890,9 @@ export function ProductForm({
               role="tablist"
               aria-label={t("admin.form.translationsLanguage")}
             >
-              {productTranslationLocales.map((locale) => {
+              {tabLocales.map((locale) => {
                 const selected = translationLocale === locale;
-                const filled = Boolean(
-                  translations[locale].name.trim() || translations[locale].description.trim(),
-                );
+                const filled = textFields.some((field) => translations[locale][field].trim());
                 return (
                   <button
                     key={locale}
@@ -771,6 +943,17 @@ export function ProductForm({
                   value={translations[translationLocale].description}
                   onChange={(event) =>
                     updateTranslation(translationLocale, "description", event.target.value)
+                  }
+                />
+              </label>
+              <label>
+                {t("admin.form.translationMaterial")}
+                <input
+                  lang={translationLocale}
+                  maxLength={productTranslationMaterialMaxLength}
+                  value={translations[translationLocale].material}
+                  onChange={(event) =>
+                    updateTranslation(translationLocale, "material", event.target.value)
                   }
                 />
               </label>
@@ -921,24 +1104,61 @@ export function ProductForm({
             )}
           </h2>
           <p>{t("admin.form.preferencesNote")}</p>
-          <label>
-            {t(
-              activeOption === "price" ? "admin.form.priceValue" : "admin.form.sizeValue",
-            )}
-            <input
-              autoFocus
-              type={activeOption === "price" ? "number" : "text"}
-              min={activeOption === "price" ? "0.01" : undefined}
-              step={activeOption === "price" ? "0.01" : undefined}
-              value={optionDraft}
-              onChange={(event) => {
-                setOptionDraft(event.target.value);
-                if (optionError) setOptionError("");
-              }}
-              aria-invalid={Boolean(optionError)}
-              aria-describedby={optionError ? "product-option-error" : undefined}
-            />
-          </label>
+          {activeOption === "size" ? (
+            <div className="form-row three">
+              {(["length", "width", "height"] as const).map((dimension, index) => (
+                <label key={dimension}>
+                  {t(
+                    dimension === "length"
+                      ? "admin.form.sizeLength"
+                      : dimension === "width"
+                        ? "admin.form.sizeWidth"
+                        : "admin.form.sizeHeight",
+                  )}
+                  <input
+                    autoFocus={index === 0}
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    max="200"
+                    step="0.1"
+                    value={sizeDraft[dimension]}
+                    onChange={(event) => {
+                      const { value } = event.target;
+                      setSizeDraft((current) => ({ ...current, [dimension]: value }));
+                      if (optionError) setOptionError("");
+                    }}
+                    aria-invalid={dimension !== "height" && Boolean(optionError)}
+                    aria-describedby={
+                      [dimension === "height" ? "product-size-height-hint" : "", optionError ? "product-option-error" : ""]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
+                  />
+                  {dimension === "height" && (
+                    <small id="product-size-height-hint">{t("admin.form.sizeHeightHint")}</small>
+                  )}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <label>
+              {t("admin.form.priceValue")}
+              <input
+                autoFocus
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={optionDraft}
+                onChange={(event) => {
+                  setOptionDraft(event.target.value);
+                  if (optionError) setOptionError("");
+                }}
+                aria-invalid={Boolean(optionError)}
+                aria-describedby={optionError ? "product-option-error" : undefined}
+              />
+            </label>
+          )}
           {optionError && (
             <p className="field-error" id="product-option-error" role="alert">
               {optionError}

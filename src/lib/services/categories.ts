@@ -358,11 +358,14 @@ export async function deleteAdminCategory(
     const category = await transaction.category.findUnique({
       where: { id },
       select: {
-        _count: { select: { children: true, products: true } },
+        _count: { select: { children: true, products: true, extraProducts: true } },
       },
     });
     if (!category) return "not_found";
-    if (category._count.children > 0 || category._count.products > 0) return "in_use";
+    // Also in use when it is the second location of a product.
+    if (category._count.children > 0 || category._count.products > 0 || category._count.extraProducts > 0) {
+      return "in_use";
+    }
     await transaction.category.delete({ where: { id } });
     return "deleted";
   });

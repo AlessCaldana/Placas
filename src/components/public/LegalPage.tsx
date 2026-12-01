@@ -3,36 +3,27 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { getRequestLocale } from "@/lib/locale";
 import { whatsappLink } from "@/lib/site";
-import { availableShippingCountries, shippingZoneFor } from "@/lib/payments/shipping";
+import { availableShippingCountries, HOME_COUNTRY, shippingZoneFor } from "@/lib/payments/shipping";
 import { defaultSiteSettings, getSiteSettings, type SiteSettings } from "@/lib/services/site-settings";
 import { translate, type Locale } from "@/messages";
 import {
-  cookiePolicy,
-  privacyPolicy,
-  salesConditions,
-  shippingAndReturns,
+  bindingLegalLocale,
+  legalDocumentsFor,
   type LegalBlock,
   type LegalContext,
   type LegalInline,
-  type LegalSection,
-} from "@/messages/legal-it";
+} from "@/messages/legal";
 import { legalDocumentIds, legalLastUpdated, legalRoutes, type LegalDocumentId } from "./legal-routes";
-
-const documents: Record<LegalDocumentId, (ctx: LegalContext) => LegalSection[]> = {
-  privacy: privacyPolicy,
-  cookie: cookiePolicy,
-  sales: salesConditions,
-  shipping: shippingAndReturns,
-};
 
 function formatWhatsapp(digits: string): string {
   return digits.startsWith("39") ? `+39 ${digits.slice(2)}` : `+${digits}`;
 }
 
-function buildLegalContext(settings: SiteSettings): LegalContext {
+function buildLegalContext(settings: SiteSettings, locale: Locale): LegalContext {
   const { legal, shippingRates } = settings;
   const shippingCountries = availableShippingCountries(shippingRates);
-  const regionNames = new Intl.DisplayNames(["it"], { type: "region" });
+  const regionNames = new Intl.DisplayNames([locale], { type: "region" });
+  const name = (country: string) => regionNames.of(country) ?? country;
   const whatsappNumber = settings.whatsappNumber.replace(/\D/g, "");
   // "390000000000" is the placeholder used until the owner sets the real number.
   const hasWhatsapp = whatsappNumber.length >= 7 && !/^390+$/.test(whatsappNumber);
@@ -47,14 +38,12 @@ function buildLegalContext(settings: SiteSettings): LegalContext {
     reaNumber: legal.reaNumber,
     whatsapp: hasWhatsapp ? { label: formatWhatsapp(whatsappNumber), href: whatsappLink(undefined, whatsappNumber) } : null,
     shipping: {
-      italy: shippingCountries.includes("IT"),
-      eu: shippingCountries
-        .filter((country) => country !== "IT" && shippingZoneFor(country) === "EU")
-        .map((country) => regionNames.of(country) ?? country),
-      world: shippingCountries
-        .filter((country) => shippingZoneFor(country) === "WORLD")
-        .map((country) => regionNames.of(country) ?? country),
+      home: shippingCountries.includes(HOME_COUNTRY) ? name(HOME_COUNTRY) : null,
+      foreign: shippingCountries.filter((country) => shippingZoneFor(country) === "EU").map(name),
+      world: shippingCountries.filter((country) => shippingZoneFor(country) === "WORLD").map(name),
     },
+    joinList: (values) => new Intl.ListFormat(locale, { type: "conjunction" }).format(values),
+    joinOr: (values) => new Intl.ListFormat(locale, { type: "disjunction" }).format(values),
   };
 }
 
@@ -105,7 +94,7 @@ function formatDate(locale: Locale, isoDate: string): string {
 export async function LegalPage({ document }: { document: LegalDocumentId }) {
   const [locale, settings] = await Promise.all([getRequestLocale(), loadSettings()]);
   const t = (key: string) => translate(locale, key);
-  const sections = documents[document](buildLegalContext(settings));
+  const sections = legalDocumentsFor(locale)[document](buildLegalContext(settings, locale));
   const others = legalDocumentIds.filter((id) => id !== document);
 
   return (
@@ -117,7 +106,7 @@ export async function LegalPage({ document }: { document: LegalDocumentId }) {
         <p className="legal-updated">
           {t("legal.updated")}: <time dateTime={legalLastUpdated}>{formatDate(locale, legalLastUpdated)}</time>
         </p>
-        {locale !== "it" && (
+        {locale !== bindingLegalLocale && (
           <p className="legal-language-note" role="note">{t("legal.bindingNote")}</p>
         )}
       </header>
@@ -125,7 +114,7 @@ export async function LegalPage({ document }: { document: LegalDocumentId }) {
       <div className="legal-layout">
         <nav className="legal-toc" aria-labelledby="legal-toc-title">
           <h2 id="legal-toc-title">{t("legal.toc")}</h2>
-          <ol lang="it">
+          <ol>
             {sections.map((section) => (
               <li key={section.id}>
                 <a href={`#${section.id}`}>{section.title}</a>
@@ -134,7 +123,7 @@ export async function LegalPage({ document }: { document: LegalDocumentId }) {
           </ol>
         </nav>
 
-        <article className="legal-body" lang="it">
+        <article className="legal-body">
           {sections.map((section) => (
             <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`}>
               <h2 id={`${section.id}-title`}>{section.title}</h2>

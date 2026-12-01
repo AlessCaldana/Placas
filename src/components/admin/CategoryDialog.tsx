@@ -20,7 +20,7 @@ import {
   type CategoryTranslations,
 } from "@/lib/validators/category";
 import { categoryErrorMessageKey, type CategoryPatch } from "./category-api";
-import { autoTranslate, translateErrorKey } from "./translate-api";
+import { adminSourceLocale, autoTranslate, translateErrorKey } from "./translate-api";
 
 export type CategoryDialogHandle = {
   /** New category, optionally already placed below `parentId`. */
@@ -55,33 +55,44 @@ export function CategoryDialog({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [overwriteTranslations, setOverwriteTranslations] = useState(false);
   const [translateMessage, setTranslateMessage] = useState("");
 
-  /** Fills the empty languages from the name, written in any language. */
-  async function translateName() {
+  /**
+   * Translations with the empty languages filled from the name, read as French
+   * (the language PFdeco writes in; short names such as "Moto" or "Route 66"
+   * were often detected as another language). Written translations are kept
+   * unless `overwrite`. Returns null with the error message key on failure.
+   */
+  async function filledTranslations(
+    current: CategoryTranslations,
+    overwrite: boolean,
+  ): Promise<{ ok: true; value: CategoryTranslations } | { ok: false; messageKey: string }> {
     const source = normalizeCategoryName(name);
-    if (!source || translating) {
-      if (!source) setTranslateMessage(t("admin.translate.emptySource"));
-      return;
+    if (!source) return { ok: false, messageKey: "admin.translate.emptySource" };
+    const result = await autoTranslate([source], adminSourceLocale);
+    if (!result.ok) return { ok: false, messageKey: translateErrorKey(result.error) };
+    const next = { ...current };
+    for (const locale of categoryTranslationLocales) {
+      const value = result.value.translations[locale]?.[0] ?? "";
+      if (value && (overwrite || !next[locale]?.trim())) next[locale] = value;
     }
+    return { ok: true, value: next };
+  }
+
+  /** "Traduire automatiquement" button. */
+  async function translateName() {
+    if (translating) return;
     setTranslating(true);
     setTranslateMessage("");
-    const result = await autoTranslate([source]);
+    const result = await filledTranslations(translations, overwriteTranslations);
     setTranslating(false);
     if (!result.ok) {
-      setTranslateMessage(t(translateErrorKey(result.error)));
+      setTranslateMessage(t(result.messageKey));
       return;
     }
-    const { detected, translations: translated } = result.value;
-    setTranslations((current) => {
-      const next = { ...current };
-      for (const locale of categoryTranslationLocales) {
-        const value = locale === detected ? source : translated[locale]?.[0] ?? "";
-        if (value && !next[locale]?.trim()) next[locale] = value;
-      }
-      return next;
-    });
-    setTranslateMessage(t("admin.translate.done").replace("{from}", detected ? languages[detected].name : "—"));
+    setTranslations(result.value);
+    setTranslateMessage(t("admin.translate.done").replace("{from}", languages[adminSourceLocale].name));
   }
   const { t } = useLocale();
   const editing = editingId ? cats.find((cat) => cat.id === editingId) ?? null : null;
@@ -105,6 +116,8 @@ export function CategoryDialog({
     setActive(true);
     setCountsAsItems(values.countsAsItems);
     setTranslations({ ...emptyCategoryTranslations(), ...values.translations });
+    setOverwriteTranslations(false);
+    setTranslateMessage("");
     setError("");
     dialog.current?.showModal();
   }
@@ -132,7 +145,11 @@ export function CategoryDialog({
     },
   }));
 
-  function changedFields(cat: Cat, values: { name: string; parentId: string | null }): CategoryPatch {
+  function changedFields(
+    cat: Cat,
+    values: { name: string; parentId: string | null },
+    translations: CategoryTranslations,
+  ): CategoryPatch {
     const patch: CategoryPatch = {};
     if (values.name !== cat.name) patch.name = values.name;
     if (values.parentId !== cat.parentId) patch.parentId = values.parentId;
@@ -158,14 +175,24 @@ export function CategoryDialog({
           : "admin.dialog.duplicate";
       return setError(t(key));
     }
-    const cleanTranslations = Object.fromEntries(
-      categoryTranslationLocales.map((locale) => [locale, normalizeCategoryName(translations[locale])]),
-    ) as CategoryTranslations;
     setSaving(true);
     setError("");
+    // Languages left empty are translated now, so a theme never stays untranslated
+    // because the button was not pressed. If the service fails, the empty ones stay empty.
+    let savedTranslations = translations;
+    if (categoryTranslationLocales.some((locale) => !translations[locale]?.trim())) {
+      const filled = await filledTranslations(translations, false);
+      if (filled.ok) {
+        savedTranslations = filled.value;
+        setTranslations(filled.value);
+      }
+    }
+    const cleanTranslations = Object.fromEntries(
+      categoryTranslationLocales.map((locale) => [locale, normalizeCategoryName(savedTranslations[locale])]),
+    ) as CategoryTranslations;
     try {
       if (editing) {
-        const patch = changedFields(editing, { name: result.name, parentId });
+        const patch = changedFields(editing, { name: result.name, parentId }, savedTranslations);
         if (Object.keys(patch).length && onUpdate) await onUpdate(editing.id, patch);
       } else {
         await onAdd({
@@ -246,6 +273,14 @@ export function CategoryDialog({
               >
                 {translating ? t("admin.translate.working") : t("admin.translate.button")}
               </button>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={overwriteTranslations}
+                  onChange={(event) => setOverwriteTranslations(event.target.checked)}
+                />
+                <span>{t("admin.translate.overwrite")}</span>
+              </label>
             </div>
             {translateMessage && <p className="auto-translate-status" role="status">{translateMessage}</p>}
           </div>

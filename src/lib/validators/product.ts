@@ -1,6 +1,7 @@
 import {
   productTranslationDescriptionMaxLength,
   productTranslationLocales,
+  productTranslationMaterialMaxLength,
   productTranslationNameMaxLength,
   type ProductTranslationLocale,
   type ProductTranslationText,
@@ -31,6 +32,12 @@ export type NewProductInput = {
    * without a category: they go to the internal placeholder category.
    */
   categoryId: string | null;
+  /**
+   * Other places where the product also appears (at most
+   * `productMaxExtraCategories`, never the main one). Only present when the
+   * request sent `extraCategoryIds`; `undefined` keeps the stored ones.
+   */
+  extraCategoryIds?: string[];
   brand: string | null;
   model: string | null;
   size: string;
@@ -40,8 +47,9 @@ export type NewProductInput = {
   status: (typeof productStatuses)[number];
   /**
    * Only present when the request sent a `translations` object. Contains just
-   * the locales that were sent; an entry with empty name and description means
-   * "remove that translation". `undefined` leaves stored translations untouched.
+   * the locales that were sent; an entry with empty name, description and
+   * material means "remove that translation". `undefined` leaves stored
+   * translations untouched.
    */
   translations?: Partial<Record<ProductTranslationLocale, ProductTranslationText>>;
   /**
@@ -64,8 +72,8 @@ function parseTranslationField(value: unknown, maxLength: number): string | null
 
 /**
  * Parses the optional `translations` object (keys fr/es/en/nl/de, each
- * `{ name?, description? }`). Unknown keys are ignored; wrong types or values
- * over the length limits make the whole product invalid.
+ * `{ name?, description?, material? }`). Unknown keys are ignored; wrong types
+ * or values over the length limits make the whole product invalid.
  */
 export function parseProductTranslationsInput(
   value: unknown,
@@ -84,10 +92,29 @@ export function parseProductTranslationsInput(
       entry.description,
       productTranslationDescriptionMaxLength,
     );
-    if (name === null || description === null) return { ok: false };
-    data[locale] = { name, description };
+    const material = parseTranslationField(entry.material, productTranslationMaterialMaxLength);
+    if (name === null || description === null || material === null) return { ok: false };
+    data[locale] = { name, description, material };
   }
   return { ok: true, data };
+}
+
+/** Places a product can have besides its main category ("deux emplacements"). */
+export const productMaxExtraCategories = 1;
+
+/**
+ * Parses the optional `extraCategoryIds` array: valid category ids, without
+ * duplicates or the main category. `data` is undefined when it was not sent.
+ */
+export function parseExtraCategoryIds(
+  value: unknown,
+  mainCategoryId: string | null,
+): { ok: true; data: string[] | undefined } | { ok: false } {
+  if (value === undefined || value === null) return { ok: true, data: undefined };
+  if (!Array.isArray(value) || !value.every(isCategoryId)) return { ok: false };
+  const ids = [...new Set(value.map((id) => id.toLowerCase()))].filter((id) => id !== mainCategoryId);
+  if (ids.length > productMaxExtraCategories) return { ok: false };
+  return { ok: true, data: ids };
 }
 
 export function parseNewProductInput(
@@ -116,11 +143,13 @@ export function parseNewProductInput(
       : String(rawQuantity);
   const quantity = quantityText === null ? null : Number(quantityText);
   const translations = parseProductTranslationsInput(input.translations);
+  const extraCategoryIds = parseExtraCategoryIds(input.extraCategoryIds, categoryId);
   const showOnHero = input.showOnHero;
   const tooLong = (field: unknown, max: number) => typeof field === "string" && field.trim().length > max;
 
   if (
     !translations.ok ||
+    !extraCategoryIds.ok ||
     (showOnHero !== undefined && typeof showOnHero !== "boolean") ||
     (!isDraft && !referenceCode) ||
     referenceCode.length > 64 ||
@@ -157,6 +186,7 @@ export function parseNewProductInput(
       name,
       description: optionalText(input.description),
       categoryId,
+      ...(extraCategoryIds.ok && extraCategoryIds.data ? { extraCategoryIds: extraCategoryIds.data } : {}),
       brand: optionalText(input.brand),
       model: optionalText(input.model),
       size,

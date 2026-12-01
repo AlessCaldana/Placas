@@ -16,7 +16,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/services/site-settings", () => ({
-  getSiteSettings: async () => ({ shippingRates: { IT: 500, EU: 900, WORLD: null } }),
+  getSiteSettings: async () => ({ shippingRates: { BE: 500, EU: 900, WORLD: null } }),
 }));
 
 vi.mock("@/lib/payments/stripe", () => ({
@@ -60,7 +60,7 @@ describe("startCheckout failures", () => {
   });
 
   it("refuses a country without a table price before creating the order", async () => {
-    await expect(startCheckout(items, "DE", "it", "http://localhost:3000")).rejects.toThrow("shipping_unavailable");
+    await expect(startCheckout(items, "AT", "it", "http://localhost:3000")).rejects.toThrow("shipping_unavailable");
     expect(db.order.create).not.toHaveBeenCalled();
   });
 

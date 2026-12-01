@@ -29,7 +29,7 @@
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.5",
     "mariadb": "^3.5.4",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "stripe": "^23.0.0"
@@ -40,7 +40,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "pg": "^8.23.1",
     "prettier": "^3.9.9",
     "prettier-plugin-tailwindcss": "^0.8.1",
@@ -71,6 +71,7 @@
   },
   "homepage": "https://github.com/AlessCaldana/Placas#readme",
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "effect": "^3.22.5"
   }
 }

@@ -45,17 +45,17 @@ describe("shipping table", () => {
   it("keeps the carrier price apart from the rounding margin", () => {
     expect(shippingQuoteFor("IT", 380)).toEqual({ carrierCents: 670, chargedCents: 700 });
     expect(shippingQuoteFor("BE", 380)).toEqual({ carrierCents: 380, chargedCents: 400 });
-    expect(shippingQuoteFor("DE", 380)).toBeNull();
+    expect(shippingQuoteFor("DE", 380)).toEqual({ carrierCents: 1300, chargedCents: 1350 });
   });
 
   it("refuses countries outside the table and parcels over 25 kg", () => {
-    expect(shippingPriceFor("DE", 380)).toBeNull();
+    expect(shippingPriceFor("AT", 380)).toBeNull();
     expect(shippingPriceFor("US", 380)).toBeNull();
     expect(shippingPriceFor("BE", 25001)).toBeNull();
   });
 
   it("matches the table shown to the owner", () => {
-    expect(TABLE_COUNTRIES).toEqual(["BE", "LU", "NL", "FR", "IT", "ES", "PT", "PL"]);
+    expect(TABLE_COUNTRIES).toEqual(["BE", "IT", "ES", "FR", "LU", "NL", "PL", "PT", "DE"]);
     expect([0, 1, 2, 3, 4, 5].map((index) => tablePriceCents("BE", index))).toEqual([400, 450, 450, 550, 750, 2000]);
     expect([0, 1, 2, 3, 4, 5].map((index) => tablePriceCents("FR", index))).toEqual([500, 600, 700, 750, 1000, 2250]);
     expect([0, 1, 2, 3, 4, 5].map((index) => tablePriceCents("IT", index))).toEqual([700, 750, 800, 950, 1300, 2600]);

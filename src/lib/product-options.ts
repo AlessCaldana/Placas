@@ -4,14 +4,30 @@ export const defaultProductSizes = ["20 x 30 cm", "15 x 30 cm", "35 x 35 cm"];
 export const defaultProductPrices = [5, 10];
 const maxProductDimensionCm = 200;
 
+/**
+ * "20 x 30 cm" (length x width, plates) or "10 x 8 x 15 cm" (length x width x
+ * height, objects and figurines), or null when a measure is missing or invalid.
+ */
 export function normalizeProductSize(value: string): string | null {
-  const match = value.match(/^\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*$/i);
+  const match = value.match(
+    /^\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)(?:\s*[x×]\s*(\d+(?:[.,]\d+)?))?\s*(?:cm)?\s*$/i,
+  );
   if (!match) return null;
-  const dimensions = match.slice(1).map((part) => Number(part.replace(",", ".")));
+  const dimensions = match
+    .slice(1)
+    .filter((part): part is string => part !== undefined)
+    .map((part) => Number(part.replace(",", ".")));
   if (dimensions.some((dimension) => !Number.isFinite(dimension) || dimension <= 0 || dimension > maxProductDimensionCm)) {
     return null;
   }
-  return `${dimensions[0]} x ${dimensions[1]} cm`;
+  return `${dimensions.join(" x ")} cm`;
+}
+
+/** Size text from the three boxes of the form; the height is optional. */
+export function composeProductSize(length: string, width: string, height: string): string | null {
+  const parts = [length, width, height].map((part) => part.trim());
+  if (!parts[0] || !parts[1]) return null;
+  return normalizeProductSize(parts.filter(Boolean).join(" x "));
 }
 
 export type ProductOptionPreferences = {

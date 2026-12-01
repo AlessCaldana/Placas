@@ -51,7 +51,7 @@ describe("project settings", () => {
   });
 
   it("keeps uploaded site settings files out of Git", () => {
-    const ignore = readFileSync(path.join(root, ".gitignore"), "utf8").split("\n");
+    const ignore = readFileSync(path.join(root, ".gitignore"), "utf8").split(/\r?\n/);
     expect(ignore).toContain("/public/uploads/settings/");
     expect(ignore).toContain("/public/uploads/products/");
   });

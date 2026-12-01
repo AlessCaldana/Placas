@@ -23,7 +23,7 @@ describe("parseProductTranslationsInput", () => {
   it("trims values, fills missing fields and ignores unknown keys", () => {
     expect(
       parseProductTranslationsInput({
-        fr: { name: "  Plaque garage ", description: " Belle plaque " },
+        fr: { name: "  Plaque garage ", description: " Belle plaque ", material: " Aluminium " },
         en: { name: "Garage sign" },
         nl: {},
         de: { name: " Blechschild Garage ", description: " Schönes Schild " },
@@ -33,10 +33,10 @@ describe("parseProductTranslationsInput", () => {
     ).toEqual({
       ok: true,
       data: {
-        fr: { name: "Plaque garage", description: "Belle plaque" },
-        en: { name: "Garage sign", description: "" },
-        nl: { name: "", description: "" },
-        de: { name: "Blechschild Garage", description: "Schönes Schild" },
+        fr: { name: "Plaque garage", description: "Belle plaque", material: "Aluminium" },
+        en: { name: "Garage sign", description: "", material: "" },
+        nl: { name: "", description: "", material: "" },
+        de: { name: "Blechschild Garage", description: "Schönes Schild", material: "" },
       },
     });
   });
@@ -51,6 +51,7 @@ describe("parseProductTranslationsInput", () => {
     expect(parseProductTranslationsInput({ nl: { description: "x".repeat(5001) } }).ok).toBe(
       false,
     );
+    expect(parseProductTranslationsInput({ nl: { material: "x".repeat(121) } }).ok).toBe(false);
     expect(parseProductTranslationsInput({ nl: { name: "x".repeat(200) } }).ok).toBe(true);
   });
 });
@@ -80,9 +81,9 @@ describe("parseNewProductInput translations", () => {
 });
 
 describe("localizeProductText", () => {
-  const base = { name: "Targa garage", description: "Descrizione italiana" };
+  const base = { name: "Targa garage", description: "Descrizione italiana", material: "Alluminio" };
   const translations = [
-    { locale: "FR" as const, name: "Plaque garage", description: "Description française" },
+    { locale: "FR" as const, name: "Plaque garage", description: "Description française", material: "Aluminium" },
     { locale: "EN" as const, name: "Garage sign", description: "   " },
     { locale: "ES" as const, name: " ", description: "Descripción" },
     { locale: "DE" as const, name: "Blechschild Garage", description: "Schöne Beschreibung" },
@@ -96,10 +97,12 @@ describe("localizeProductText", () => {
     expect(localizeProductText(base, translations, "de")).toEqual({
       name: "Blechschild Garage",
       description: "Schöne Beschreibung",
+      material: "Alluminio",
     });
     expect(localizeProductText(base, translations, "fr")).toEqual({
       name: "Plaque garage",
       description: "Description française",
+      material: "Aluminium",
     });
   });
 
@@ -107,15 +110,18 @@ describe("localizeProductText", () => {
     expect(localizeProductText(base, translations, "en")).toEqual({
       name: "Garage sign",
       description: "Descrizione italiana",
+      material: "Alluminio",
     });
     expect(localizeProductText(base, translations, "es")).toEqual({
       name: "Targa garage",
       description: "Descripción",
+      material: "Alluminio",
     });
     expect(localizeProductText(base, translations, "nl")).toEqual(base);
     expect(localizeProductText({ name: "X", description: null }, [], "nl")).toEqual({
       name: "X",
       description: "",
+      material: "",
     });
   });
 

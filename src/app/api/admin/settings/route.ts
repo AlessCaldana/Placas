@@ -62,7 +62,7 @@ export async function PUT(request: Request) {
   const rawWhatsapp = typeof whatsappValue === "string" ? whatsappValue.trim() : "";
   const whatsappNumber = rawWhatsapp.replace(/\D/g, "");
   const shippingRates: Partial<Record<ShippingZone, number | null | undefined>> = {
-    IT: parseShippingCents(form.get("shippingIT")),
+    BE: parseShippingCents(form.get("shippingBE")),
     EU: parseShippingCents(form.get("shippingEU")),
     WORLD: parseShippingCents(form.get("shippingWORLD")),
   };

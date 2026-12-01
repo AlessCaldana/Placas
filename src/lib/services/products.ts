@@ -79,7 +79,8 @@ export async function listPublicProducts(locale: Locale = "it"): Promise<PublicC
       where: { status: "PUBLISHED", category: activeCategoryBranchWhere },
       include: {
         images: { orderBy: { position: "asc" }, take: 1 },
-        translations: { select: { locale: true, name: true, description: true } },
+        translations: { select: { locale: true, name: true, description: true, material: true } },
+        extraCategories: { select: { categoryId: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -88,9 +89,15 @@ export async function listPublicProducts(locale: Locale = "it"): Promise<PublicC
   const categoriesById = indexCategories(categories);
   const visible = products.flatMap((product) => {
     const chain = categoryChain(product.categoryId, categoriesById);
-    return chain && isCategoryChainActive(chain) ? [{ product, chain }] : [];
+    if (!chain || !isCategoryChainActive(chain)) return [];
+    // Second locations whose branch is active: the product is listed there too.
+    const extraChains = product.extraCategories.flatMap(({ categoryId }) => {
+      const extra = categoryChain(categoryId, categoriesById);
+      return extra && isCategoryChainActive(extra) ? [extra] : [];
+    });
+    return [{ product, chain, extraChains }];
   });
-  return visible.map(({ product, chain }, index) => {
+  return visible.map(({ product, chain, extraChains }, index) => {
     const text = localizeProductText(product, product.translations, locale);
     return {
       id: product.id,
@@ -103,14 +110,18 @@ export async function listPublicProducts(locale: Locale = "it"): Promise<PublicC
       referenceCode: product.referenceCode,
       brand: product.brand,
       model: product.model,
-      material: product.material,
+      material: text.material || null,
       tone: index % 4,
       available: product.status === "PUBLISHED" && !isOutOfStock(product.quantity),
       imageUrl: product.images[0]?.url ?? null,
       quantity: product.quantity,
-      categoryIds: chain.map((category) => category.id),
+      categoryIds: [...new Set([chain, ...extraChains].flatMap((branch) => branch.map((category) => category.id)))],
       countsAsItems: chainCountsAsItems(chain),
-      searchText: buildProductSearchText(product, product.translations, categorySearchNames(chain)),
+      searchText: buildProductSearchText(
+        product,
+        product.translations,
+        [chain, ...extraChains].flatMap((branch) => categorySearchNames(branch)),
+      ),
     };
   });
 }
@@ -157,7 +168,7 @@ export type HeroProduct = {
 
 const heroProductInclude = {
   images: { orderBy: { position: "asc" }, take: 1, select: { url: true, altText: true } },
-  translations: { select: { locale: true, name: true, description: true } },
+  translations: { select: { locale: true, name: true, description: true, material: true } },
 } satisfies Prisma.ProductInclude;
 
 type HeroProductRow = Prisma.ProductGetPayload<{ include: typeof heroProductInclude }>;
@@ -225,6 +236,7 @@ const categoryWithAncestors = {
 
 const adminProductInclude = {
   category: categoryWithAncestors,
+  extraCategories: { include: { category: categoryWithAncestors }, orderBy: { createdAt: "asc" } },
   images: { orderBy: { position: "asc" } },
 } satisfies Prisma.ProductInclude;
 
@@ -247,22 +259,32 @@ function categoryPathNames(category: CategoryAncestry): string[] {
 function toAdminProduct(product: {
   name: string;
   referenceCode: string;
+  translations?: { locale: CatalogLocale; name: string }[];
   size: string;
   price: { toNumber: () => number };
   quantity: number | null;
+  viewCount?: number;
   status: string;
   category: CategoryAncestry;
+  extraCategories?: { category: CategoryAncestry }[];
   images?: { url: string }[];
 }): AdminProduct {
+  // PFdeco works in French: the French name leads, the Italian (base) name goes below.
+  const frenchName = product.translations?.find((row) => row.locale === "FR")?.name.trim() ?? "";
   return {
-    name: product.name || "—",
+    name: frenchName || product.name || "—",
+    italianName: frenchName && product.name && product.name !== frenchName ? product.name : undefined,
     reference: product.referenceCode,
     imageUrl: product.images?.[0]?.url ?? null,
     // Full path, e.g. "Plaques décoratives en métal · Plaques 20x30 cm · Voitures".
     category: categoryPathNames(product.category).join(" · ") || "—",
+    extraCategories: (product.extraCategories ?? [])
+      .map((extra) => categoryPathNames(extra.category).join(" · "))
+      .filter(Boolean),
     size: product.size,
     price: product.price.toNumber(),
     qty: product.quantity,
+    views: product.viewCount ?? 0,
     // A published product with no stock left is shown as unavailable automatically.
     state: product.status === "PUBLISHED" && isOutOfStock(product.quantity)
       ? "unavailable"
@@ -272,7 +294,7 @@ function toAdminProduct(product: {
 
 export async function listAdminProducts(): Promise<AdminProduct[]> {
   const products = await getDb().product.findMany({
-    include: adminProductInclude,
+    include: { ...adminProductInclude, translations: { where: { locale: "FR" }, select: { locale: true, name: true } } },
     orderBy: { createdAt: "desc" },
   });
   return products.map(toAdminProduct);
@@ -286,6 +308,10 @@ export type AdminProductDetails = {
   categoryId: string | null;
   /** Base names from the root down to the product's category; empty without category. */
   categoryPath: string[];
+  /** Second locations of the product (category ids), besides `categoryId`. */
+  extraCategoryIds: string[];
+  /** Base names from the root down to each second location. */
+  extraCategoryPaths: string[][];
   brand: string;
   model: string;
   size: string;
@@ -296,17 +322,17 @@ export type AdminProductDetails = {
   /** Shown in the home page hero carousel. */
   showOnHero: boolean;
   images: string[];
-  /** Translations for fr/es/en/nl; empty strings when missing. Italian is `name`/`description`. */
+  /** Translations for fr/es/en/nl/de; empty strings when missing. Italian is `name`/`description`/`material`. */
   translations: ProductTranslations;
 };
 
 function toAdminTranslations(
-  rows: { locale: CatalogLocale; name: string; description: string | null }[],
+  rows: { locale: CatalogLocale; name: string; description: string | null; material: string | null }[],
 ): ProductTranslations {
   const translations = emptyProductTranslations();
   for (const row of rows) {
     const locale = fromCatalogLocale(row.locale);
-    if (locale) translations[locale] = { name: row.name, description: row.description ?? "" };
+    if (locale) translations[locale] = { name: row.name, description: row.description ?? "", material: row.material ?? "" };
   }
   return translations;
 }
@@ -325,13 +351,13 @@ async function saveProductTranslations(
     const entry = translations[locale];
     if (!entry) continue;
     const catalogLocale = toCatalogLocale(locale);
-    if (!entry.name && !entry.description) {
+    if (!entry.name && !entry.description && !entry.material) {
       await transaction.productTranslation.deleteMany({
         where: { productId, locale: catalogLocale },
       });
       continue;
     }
-    const data = { name: entry.name, description: entry.description || null };
+    const data = { name: entry.name, description: entry.description || null, material: entry.material || null };
     await transaction.productTranslation.upsert({
       where: { productId_locale: { productId, locale: catalogLocale } },
       update: data,
@@ -345,7 +371,7 @@ export async function getAdminProduct(referenceCode: string): Promise<AdminProdu
     where: { referenceCode },
     include: {
       ...adminProductInclude,
-      translations: { select: { locale: true, name: true, description: true } },
+      translations: { select: { locale: true, name: true, description: true, material: true } },
     },
   });
   if (!product) return null;
@@ -356,6 +382,8 @@ export async function getAdminProduct(referenceCode: string): Promise<AdminProdu
     description: product.description ?? "",
     categoryId: isDraftPlaceholder(product.category) ? null : product.category.id,
     categoryPath,
+    extraCategoryIds: product.extraCategories.map((extra) => extra.category.id),
+    extraCategoryPaths: product.extraCategories.map((extra) => categoryPathNames(extra.category)),
     brand: product.brand ?? "",
     model: product.model ?? "",
     size: product.size,
@@ -420,6 +448,35 @@ async function resolveProductCategoryId(
   return created.id;
 }
 
+/**
+ * Replaces the second locations of the product. Every category must exist and
+ * cannot be the draft placeholder; `undefined` keeps the stored ones.
+ */
+async function saveProductExtraCategories(
+  transaction: Prisma.TransactionClient,
+  productId: string,
+  mainCategoryId: string,
+  categoryIds: string[] | undefined,
+): Promise<void> {
+  if (categoryIds === undefined) return;
+  const ids = categoryIds.filter((id) => id !== mainCategoryId);
+  if (ids.length) {
+    const found = await transaction.category.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, parentId: true },
+    });
+    if (found.length !== ids.length || found.some(isDraftPlaceholder)) {
+      throw new ProductSaveError("category_not_found");
+    }
+  }
+  await transaction.productExtraCategory.deleteMany({ where: { productId } });
+  if (ids.length) {
+    await transaction.productExtraCategory.createMany({
+      data: ids.map((categoryId) => ({ productId, categoryId })),
+    });
+  }
+}
+
 export async function createAdminProduct(
   input: NewProductInput,
   imageUrls: string[] = [],
@@ -452,6 +509,7 @@ export async function createAdminProduct(
       include: adminProductInclude,
     });
     await saveProductTranslations(transaction, product.id, input.translations);
+    await saveProductExtraCategories(transaction, product.id, categoryId, input.extraCategoryIds);
     return toAdminProduct(product);
   });
 }
@@ -498,6 +556,7 @@ export async function updateAdminProduct(
       include: adminProductInclude,
     });
     await saveProductTranslations(transaction, product.id, input.translations);
+    await saveProductExtraCategories(transaction, product.id, categoryId, input.extraCategoryIds);
     return { product: toAdminProduct(product), previousImages: previousImages.map((image) => image.url) };
   });
 }

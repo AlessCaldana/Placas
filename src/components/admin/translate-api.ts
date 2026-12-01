@@ -14,15 +14,22 @@ export function translateErrorKey(error: string): string {
   return error === "translation_not_configured" ? "admin.translate.notConfigured" : "admin.translate.failed";
 }
 
-/** Translates `texts` into every shop language through /api/admin/translate. */
+/** Language PFdeco writes products and categories in. */
+export const adminSourceLocale = "fr" satisfies Locale;
+
+/**
+ * Translates `texts` into every shop language through /api/admin/translate.
+ * With `source` the texts are read in that language instead of being detected.
+ */
 export async function autoTranslate(
   texts: string[],
+  source?: Locale,
 ): Promise<{ ok: true; value: AutoTranslation } | { ok: false; error: string }> {
   try {
     const response = await fetch("/api/admin/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texts, targets: locales }),
+      body: JSON.stringify({ texts, targets: locales, ...(source ? { source } : {}) }),
     });
     const body = (await response.json().catch(() => ({}))) as Partial<AutoTranslation> & { error?: string };
     if (!response.ok || !body.translations) return { ok: false, error: body.error ?? "translation_failed" };

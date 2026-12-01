@@ -10,7 +10,7 @@ import { siteLegalFields, siteLegalMaxLength, type SiteLegalField } from "@/lib/
 
 // Switchable zones: the price comes from the shipping table; a zone is on when
 // it has any stored value (sent as "0") and off when empty.
-const shippingZones = ["IT", "EU"] as const;
+const shippingZones = ["BE", "EU"] as const;
 type SwitchableZone = (typeof shippingZones)[number];
 
 const legalInputs: Record<SiteLegalField, { type: "text" | "email"; autoComplete: string }> = {
@@ -36,7 +36,7 @@ function isLegalField(value: unknown): value is SiteLegalField {
 }
 
 function shippingSwitches(rates: ShippingRates): Record<SwitchableZone, boolean> {
-  return { IT: rates.IT !== null, EU: rates.EU !== null };
+  return { BE: rates.BE !== null, EU: rates.EU !== null };
 }
 
 function formatEuro(cents: number, locale: string): string {

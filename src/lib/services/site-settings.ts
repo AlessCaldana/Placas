@@ -18,7 +18,7 @@ export type SiteSettings = {
   legal: SiteLegalInfo;
 };
 
-const noShipping: ShippingRates = { IT: null, EU: null, WORLD: null };
+const noShipping: ShippingRates = { BE: null, EU: null, WORLD: null };
 
 export function defaultSiteSettings(): SiteSettings {
   return {
@@ -38,7 +38,7 @@ const settingsSelect = {
   email: true,
   phone: true,
   whatsappNumber: true,
-  shippingItalyCents: true,
+  shippingHomeCents: true,
   shippingEuCents: true,
   shippingWorldCents: true,
   legalName: true,
@@ -50,11 +50,11 @@ const settingsSelect = {
 } as const;
 
 function toShippingRates(row: {
-  shippingItalyCents: number | null;
+  shippingHomeCents: number | null;
   shippingEuCents: number | null;
   shippingWorldCents: number | null;
 }): ShippingRates {
-  return { IT: row.shippingItalyCents, EU: row.shippingEuCents, WORLD: row.shippingWorldCents };
+  return { BE: row.shippingHomeCents, EU: row.shippingEuCents, WORLD: row.shippingWorldCents };
 }
 
 function toLegalInfo(row: { [K in keyof SiteLegalInfo]: string | null }): SiteLegalInfo {
@@ -102,7 +102,7 @@ export async function saveSiteSettings(settings: SiteSettings): Promise<SiteSett
   const data = {
     ...fields,
     ...toLegalColumns(legal),
-    shippingItalyCents: shippingRates.IT,
+    shippingHomeCents: shippingRates.BE,
     shippingEuCents: shippingRates.EU,
     shippingWorldCents: shippingRates.WORLD,
   };

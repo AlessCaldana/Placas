@@ -10,23 +10,24 @@ const productId = "0b6f5d3e-8f1c-4d2a-9a37-2c1e5b7d9f01";
 const otherProductId = "6a1d7c2b-3e4f-4a5b-8c9d-0e1f2a3b4c5d";
 
 describe("shipping zones", () => {
-  it("maps countries to Italy, EU and rest of the world", () => {
-    expect(shippingZoneFor("IT")).toBe("IT");
-    expect(shippingZoneFor("BE")).toBe("EU");
+  it("maps countries to Belgium, other EU countries and rest of the world", () => {
+    expect(shippingZoneFor("BE")).toBe("BE");
+    expect(shippingZoneFor("IT")).toBe("EU");
+    expect(shippingZoneFor("DE")).toBe("EU");
     expect(shippingZoneFor("NL")).toBe("EU");
     expect(shippingZoneFor("CH")).toBe("WORLD");
   });
 
   it("only offers table countries whose zone is switched on", () => {
-    const countries = availableShippingCountries({ IT: 500, EU: 1200, WORLD: 500 });
-    expect(countries).toEqual(["IT", "BE", "ES", "FR", "LU", "NL", "PL", "PT"]);
-    expect(countries).not.toContain("DE");
+    const countries = availableShippingCountries({ BE: 500, EU: 1200, WORLD: 500 });
+    expect(countries).toEqual(["BE", "IT", "ES", "FR", "LU", "NL", "PL", "PT", "DE"]);
+    expect(countries).not.toContain("AT");
     expect(countries).not.toContain("US");
   });
 
   it("treats a zone stored as 0 as switched on and null as off", () => {
-    expect(availableShippingCountries({ IT: 0, EU: null, WORLD: null })).toEqual(["IT"]);
-    expect(availableShippingCountries({ IT: null, EU: 0, WORLD: null })).not.toContain("IT");
+    expect(availableShippingCountries({ BE: 0, EU: null, WORLD: null })).toEqual(["BE"]);
+    expect(availableShippingCountries({ BE: null, EU: 0, WORLD: null })).not.toContain("BE");
   });
 
   it("rejects unknown country codes", () => {
