@@ -392,7 +392,7 @@ function sales(ctx: LegalContext): LegalSection[] {
           "Les prix sont exprimés en euros et sont des prix finaux pour le consommateur : ils comprennent la TVA, lorsqu'elle est due, selon le régime fiscal du vendeur. Pour les ventes à distance à des consommateurs d'autres pays de l'Union européenne, la TVA peut être appliquée via le régime du guichet unique (OSS, One-Stop Shop), sans frais supplémentaires pour vous.",
         ),
         p(
-          "Le total à payer correspond au prix des produits plus la ligne « Expédition et traitement », qui dépend du pays de livraison et du poids du colis et s'affiche sur la page de paiement avant la confirmation. Aucun autre frais ne nous est dû.",
+          "Le total à payer correspond au prix des produits plus la ligne « Livraison et traitement », qui dépend du pays de livraison et du poids du colis et s'affiche sur la page de paiement avant la confirmation. Aucun autre frais ne nous est dû.",
         ),
         ...(ctx.shipping.world.length ? [customsNotice] : []),
       ],
@@ -543,7 +543,7 @@ function shipping(ctx: LegalContext): LegalSection[] {
       title: "Frais de livraison",
       blocks: [
         p(
-          "Les frais dépendent du pays de destination et du poids du colis (c'est-à-dire du nombre et du type d'articles commandés) et sont indiqués sur la page de paiement à la ligne « Expédition et traitement », avant que vous ne confirmiez la commande. Les commandes trop volumineuses pour un seul colis se conviennent sur WhatsApp.",
+          "Les frais dépendent du pays de destination et du poids du colis (c'est-à-dire du nombre et du type d'articles commandés) et sont indiqués sur la page de paiement à la ligne « Livraison et traitement », avant que vous ne confirmiez la commande. Les commandes trop volumineuses pour un seul colis se conviennent sur WhatsApp.",
         ),
         ...(ctx.shipping.world.length ? [customsNotice] : []),
       ],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locales } from "@/messages";
+import { locales, translate } from "@/messages";
 import { bindingLegalLocale, legalDocumentsFor, type LegalBlock, type LegalContext, type LegalInline } from "@/messages/legal";
 
 const ctx = (locale: string): LegalContext => ({
@@ -60,6 +60,14 @@ describe("legal texts", () => {
       const { text } = documentText(locale, "shipping");
       expect(text.indexOf("Mondial Relay"), locale).toBeGreaterThan(-1);
       expect(text.indexOf("Mondial Relay"), locale).toBeLessThan(text.indexOf("bpost"));
+    }
+  });
+
+  it("name the checkout line exactly as the payment page shows it", () => {
+    for (const locale of locales) {
+      const label = translate(locale, "checkout.shippingAndHandling");
+      expect(documentText(locale, "sales").text, locale).toContain(label);
+      expect(documentText(locale, "shipping").text, locale).toContain(label);
     }
   });
 

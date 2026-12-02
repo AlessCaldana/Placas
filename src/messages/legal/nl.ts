@@ -389,7 +389,7 @@ function sales(ctx: LegalContext): LegalSection[] {
           "De prijzen zijn in euro en zijn eindprijzen voor de consument: ze bevatten de btw, indien verschuldigd, volgens het belastingstelsel van de verkoper. Voor verkopen op afstand aan consumenten in andere landen van de Europese Unie kan de btw worden toegepast via het éénloketsysteem (OSS, One-Stop Shop), zonder extra kosten voor jou.",
         ),
         p(
-          "Het te betalen totaal is de prijs van de producten plus de post \"Verzending en behandeling\", die afhangt van het land van verzending en het gewicht van het pakket en die op de betaalpagina wordt getoond vóór de bevestiging. Er zijn geen andere kosten die je aan ons moet betalen.",
+          "Het te betalen totaal is de prijs van de producten plus de post \"Verzending en afhandeling\", die afhangt van het land van verzending en het gewicht van het pakket en die op de betaalpagina wordt getoond vóór de bevestiging. Er zijn geen andere kosten die je aan ons moet betalen.",
         ),
         ...(ctx.shipping.world.length ? [customsNotice] : []),
       ],
@@ -540,7 +540,7 @@ function shipping(ctx: LegalContext): LegalSection[] {
       title: "Verzendkosten",
       blocks: [
         p(
-          "De kosten hangen af van het land van bestemming en het gewicht van het pakket (dus van hoeveel en welke artikelen je bestelt) en worden op de betaalpagina getoond als \"Verzending en behandeling\", voordat je de bestelling bevestigt. Bestellingen die te groot zijn voor één pakket spreken we af via WhatsApp.",
+          "De kosten hangen af van het land van bestemming en het gewicht van het pakket (dus van hoeveel en welke artikelen je bestelt) en worden op de betaalpagina getoond als \"Verzending en afhandeling\", voordat je de bestelling bevestigt. Bestellingen die te groot zijn voor één pakket spreken we af via WhatsApp.",
         ),
         ...(ctx.shipping.world.length ? [customsNotice] : []),
       ],
