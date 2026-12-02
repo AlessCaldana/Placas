@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { rejectWithoutAdminSession, requireAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
+import { diffValues, recordAdminActivity } from "@/lib/services/activity-log";
 import { bufferRequestWithinProductImageLimit } from "@/lib/product-images";
 import {
   deleteSiteLogo,
@@ -39,8 +40,8 @@ export async function PUT(request: Request) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   const boundedRequest = await bufferRequestWithinProductImageLimit(request, 6 * 1024 * 1024);
   if (!boundedRequest) {
@@ -99,6 +100,19 @@ export async function PUT(request: Request) {
       legal: { ...previous.legal, ...legalInput.value },
     });
     if (uploadedLogo || removeLogo) await deleteSiteLogo(previous.logoUrl).catch(() => undefined);
+    const on = (value: number | null) => (value === null ? null : "✓");
+    const changes = diffValues([
+      ["shopName", previous.name, saved.name],
+      ["email", previous.email, saved.email],
+      ["phone", previous.phone, saved.phone],
+      ["whatsapp", previous.whatsappNumber, saved.whatsappNumber],
+      ["logo", previous.logoUrl ? "✓" : null, saved.logoUrl ? "✓" : null],
+      ["shippingBE", on(previous.shippingRates.BE), on(saved.shippingRates.BE)],
+      ["shippingEU", on(previous.shippingRates.EU), on(saved.shippingRates.EU)],
+      ...siteLegalFields.map((field) => [field, previous.legal[field], saved.legal[field]] as const),
+    ]);
+    if (uploadedLogo && previous.logoUrl) changes.push({ field: "logoReplaced", from: null, to: "✓" });
+    await recordAdminActivity(admin, "settings.update", { type: "settings", label: saved.name }, { changes });
     return NextResponse.json(saved);
   } catch (error) {
     if (uploadedLogo) await deleteSiteLogo(uploadedLogo).catch(() => undefined);

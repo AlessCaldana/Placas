@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { requireAdmin, type AdminIdentity } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
 import { bufferRequestWithinProductImageLimit } from "@/lib/product-images";
+import { recordAdminActivity } from "@/lib/services/activity-log";
+import { findCarrier } from "@/lib/shipping-carriers";
 import { clearOrderShipment, markOrderShipped } from "@/lib/services/shipments";
 import { isUuid } from "@/lib/validators/review";
 import { parseShipmentInput } from "@/lib/validators/shipment";
@@ -19,16 +21,16 @@ async function readJsonBody(request: Request): Promise<unknown> {
   return bounded.json().catch(() => null);
 }
 
-/** Shared checks; returns the order id or the response to send. */
+/** Shared checks; returns the order id and the admin, or the response to send. */
 async function guard(
   request: Request,
   params: Promise<{ id: string }>,
-): Promise<{ id: string } | { response: NextResponse }> {
+): Promise<{ id: string; admin: AdminIdentity } | { response: NextResponse }> {
   if (isCrossOriginRequest(request)) {
     return { response: NextResponse.json({ error: "invalid_request" }, { status: 403 }) };
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return { response: denied };
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return { response: admin };
   if (!isDatabaseConfigured()) {
     return { response: NextResponse.json({ error: "database_not_configured" }, { status: 503 }) };
   }
@@ -36,7 +38,7 @@ async function guard(
   if (!isUuid(id)) {
     return { response: NextResponse.json({ error: "order_not_found" }, { status: 404 }) };
   }
-  return { id };
+  return { id, admin };
 }
 
 export async function PUT(
@@ -50,9 +52,14 @@ export async function PUT(
 
   try {
     const order = await markOrderShipped(checked.id, input);
-    return order
-      ? NextResponse.json(order)
-      : NextResponse.json({ error: "order_not_found" }, { status: 404 });
+    if (!order) return NextResponse.json({ error: "order_not_found" }, { status: 404 });
+    await recordAdminActivity(
+      checked.admin,
+      "shipment.save",
+      { type: "order", id: checked.id, label: order.orderNumber },
+      { carrier: findCarrier(input.carrier)?.name ?? input.carrier, tracking: input.trackingNumber ?? "" },
+    );
+    return NextResponse.json(order);
   } catch (error) {
     console.error("shipment_save_failed", error);
     return NextResponse.json({ error: "shipment_save_failed" }, { status: 500 });
@@ -67,9 +74,13 @@ export async function DELETE(
   if ("response" in checked) return checked.response;
   try {
     const order = await clearOrderShipment(checked.id);
-    return order
-      ? NextResponse.json(order)
-      : NextResponse.json({ error: "order_not_found" }, { status: 404 });
+    if (!order) return NextResponse.json({ error: "order_not_found" }, { status: 404 });
+    await recordAdminActivity(checked.admin, "shipment.undo", {
+      type: "order",
+      id: checked.id,
+      label: order.orderNumber,
+    });
+    return NextResponse.json(order);
   } catch (error) {
     console.error("shipment_save_failed", error);
     return NextResponse.json({ error: "shipment_save_failed" }, { status: 500 });

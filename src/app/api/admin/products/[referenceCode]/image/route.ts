@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
+import { recordAdminActivity } from "@/lib/services/activity-log";
 import { isDatabaseConfigured } from "@/lib/db";
 import {
   bufferRequestWithinProductImageLimit,
@@ -20,8 +21,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   }
@@ -61,6 +62,11 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (result.previousUrl) {
       await deleteProductImageFiles([result.previousUrl]).catch(() => undefined);
     }
+    await recordAdminActivity(admin, "product.image", {
+      type: "product",
+      id: result.product.reference,
+      label: result.product.name,
+    });
     return NextResponse.json(result.product);
   } catch {
     await deleteProductImageFiles(uploadedUrls).catch(() => undefined);

@@ -8,7 +8,8 @@ import {
 } from "@/lib/admin-session";
 import { isDatabaseConfigured } from "@/lib/db";
 import { isCrossOriginRequest } from "@/lib/request-origin";
-import { revokeAdminSessions } from "@/lib/services/admin-users";
+import { recordAdminActivity } from "@/lib/services/activity-log";
+import { findSessionUser, revokeAdminSessions } from "@/lib/services/admin-users";
 
 export async function POST(request: Request) {
   if (isCrossOriginRequest(request)) {
@@ -22,7 +23,15 @@ export async function POST(request: Request) {
   const payload = verifySessionToken(readSessionCookie(request));
   if (payload && payload.userId !== ENV_ADMIN_ID && isDatabaseConfigured()) {
     try {
+      const user = await findSessionUser(payload.userId);
       await revokeAdminSessions(payload.userId, payload.sessionVersion);
+      if (user) {
+        await recordAdminActivity(
+          { id: user.id, name: user.name, email: user.email, dev: false, bootstrap: false },
+          "auth.logout",
+          { type: "user", id: user.id, label: user.name },
+        );
+      }
     } catch (error) {
       // The cookie is still cleared below; the session expires on its own.
       console.error("admin_logout_revoke_failed", error);

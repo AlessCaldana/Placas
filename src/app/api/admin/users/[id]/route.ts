@@ -4,7 +4,8 @@ import { adminUserErrorResponse } from "@/lib/admin-user-errors";
 import { isDatabaseConfigured } from "@/lib/db";
 import { BODY_LIMITS, bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
-import { updateAdminUser } from "@/lib/services/admin-users";
+import { diffValues, recordAdminActivity } from "@/lib/services/activity-log";
+import { findSessionUser, updateAdminUser } from "@/lib/services/admin-users";
 import { parseUpdateAdminUserInput } from "@/lib/validators/admin-user";
 import { isUuid } from "@/lib/validators/review";
 
@@ -33,7 +34,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
+    const before = await findSessionUser(id).catch(() => null);
     const user = await updateAdminUser(admin.id, id, parsed.value);
+    // Never the password itself: only that it was changed.
+    const changes = diffValues([
+      ["userName", before?.name, user.name],
+      ["role", before?.role, user.role],
+      ["active", before?.active ? "✓" : null, user.active ? "✓" : null],
+    ]);
+    if (parsed.value.password !== undefined) changes.push({ field: "password", from: null, to: "✓" });
+    await recordAdminActivity(
+      admin,
+      "user.update",
+      { type: "user", id: user.id, label: `${user.name} (${user.email})` },
+      { changes },
+    );
     return NextResponse.json({ ...user, isSelf: user.id === admin.id });
   } catch (error) {
     return adminUserErrorResponse(error, "user_save_failed");

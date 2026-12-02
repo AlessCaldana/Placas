@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
-import { createAdminCategory } from "@/lib/services/categories";
+import { recordAdminActivity } from "@/lib/services/activity-log";
+import { createAdminCategory, findCategorySummary } from "@/lib/services/categories";
 import { BODY_LIMITS, bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
 import { categoryErrorResponse } from "@/lib/category-errors";
@@ -13,8 +14,8 @@ export async function POST(request: Request) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   }
@@ -28,6 +29,13 @@ export async function POST(request: Request) {
 
   try {
     const category = await createAdminCategory(parsed.data);
+    const parent = parsed.data.parentId ? await findCategorySummary(parsed.data.parentId).catch(() => null) : null;
+    await recordAdminActivity(
+      admin,
+      "category.create",
+      { type: "category", id: category.id, label: category.name },
+      parent ? { parent: parent.name } : undefined,
+    );
     return NextResponse.json(category, { status: 201 });
   } catch (error) {
     return categoryErrorResponse(error);

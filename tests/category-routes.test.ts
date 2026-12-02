@@ -5,8 +5,14 @@ const mocks = vi.hoisted(() => ({
   updateAdminCategory: vi.fn(),
   createAdminCategory: vi.fn(),
   createAdminProduct: vi.fn(),
+  findCategorySummary: vi.fn(),
+  recordAdminActivity: vi.fn(),
 }));
 
+vi.mock("@/lib/services/activity-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/activity-log")>()),
+  recordAdminActivity: mocks.recordAdminActivity,
+}));
 vi.mock("@/lib/services/admin-users", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/admin-users")>()),
   findSessionUser: mocks.findSessionUser,
@@ -15,6 +21,7 @@ vi.mock("@/lib/services/categories", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/categories")>()),
   updateAdminCategory: mocks.updateAdminCategory,
   createAdminCategory: mocks.createAdminCategory,
+  findCategorySummary: mocks.findCategorySummary,
 }));
 vi.mock("@/lib/services/products", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/products")>()),
@@ -62,6 +69,8 @@ beforeEach(() => {
   mocks.updateAdminCategory.mockReset();
   mocks.createAdminCategory.mockReset();
   mocks.createAdminProduct.mockReset();
+  mocks.findCategorySummary.mockReset().mockResolvedValue(null);
+  mocks.recordAdminActivity.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -92,6 +101,9 @@ describe("PATCH /api/admin/categories/[id]", () => {
 
   it("delegates the validated edit and returns the category", async () => {
     mocks.updateAdminCategory.mockResolvedValue({ id: CATEGORY_ID, name: "Voitures" });
+    mocks.findCategorySummary
+      .mockResolvedValueOnce({ name: "Auto", parentName: null, active: true })
+      .mockResolvedValueOnce({ name: "Voitures", parentName: null, active: true });
     const response = await patch(CATEGORY_ID, {
       name: " Voitures ",
       parentId: null,
@@ -105,6 +117,25 @@ describe("PATCH /api/admin/categories/[id]", () => {
       countsAsItems: true,
       translations: { it: "Auto", en: "" },
     });
+    // The activity log gets who did it and what changed.
+    expect(mocks.recordAdminActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: USER_ID, name: "Maria" }),
+      "category.update",
+      { type: "category", id: CATEGORY_ID, label: "Voitures" },
+      {
+        changes: [
+          { field: "name", from: "Auto", to: "Voitures" },
+          { field: "countsAsItems", from: null, to: "✓" },
+          { field: "translations", from: null, to: "it, en" },
+        ],
+      },
+    );
+  });
+
+  it("does not log a failed edit", async () => {
+    mocks.updateAdminCategory.mockRejectedValueOnce(new CategoryError("category_cycle"));
+    await patch(CATEGORY_ID, { active: true });
+    expect(mocks.recordAdminActivity).not.toHaveBeenCalled();
   });
 
   it("maps the service errors to their codes", async () => {

@@ -24,6 +24,7 @@ import { PASSWORD_INPUT_MAX_LENGTH, verifyAgainstDummyHash, verifyPassword } fro
 import { clientIp } from "@/lib/rate-limit";
 import { BODY_LIMITS, bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
+import { recordAdminActivity, type ActivityActor } from "@/lib/services/activity-log";
 import { findLoginUser, recordAdminLogin } from "@/lib/services/admin-users";
 import { parseAdminEmail } from "@/lib/validators/admin-user";
 
@@ -34,7 +35,19 @@ function tooManyAttempts(retryAfter: number) {
   );
 }
 
-type Outcome = { kind: "session"; token: string } | { kind: "failed" } | { kind: "error"; response: NextResponse };
+/** `account`: the existing account involved, for the activity log (none for unknown emails). */
+type Outcome =
+  | { kind: "session"; token: string; account: ActivityActor }
+  | { kind: "failed"; account?: ActivityActor; reason?: "wrong_password" | "inactive" }
+  | { kind: "error"; response: NextResponse };
+
+const accountActor = (user: { id: string; name: string; email: string }): ActivityActor => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  dev: false,
+  bootstrap: false,
+});
 
 /** Judges the credentials. Only called with a reserved attempt; never throws. */
 async function judgeCredentials(email: string, password: string): Promise<Outcome> {
@@ -52,7 +65,14 @@ async function judgeCredentials(email: string, password: string): Promise<Outcom
       return { kind: "error", response: NextResponse.json({ error: "auth_not_configured" }, { status: 503 }) };
     }
     const token = isEnvLoginValid(email, password) ? createSessionToken(ENV_ADMIN_ID, 0) : null;
-    return token ? { kind: "session", token } : { kind: "failed" };
+    const bootstrapActor: ActivityActor = {
+      id: ENV_ADMIN_ID,
+      name: "Amministratore",
+      email: process.env.ADMIN_EMAIL?.trim().toLowerCase() ?? "",
+      dev: false,
+      bootstrap: true,
+    };
+    return token ? { kind: "session", token, account: bootstrapActor } : { kind: "failed" };
   }
 
   try {
@@ -71,9 +91,11 @@ async function judgeCredentials(email: string, password: string): Promise<Outcom
     if (user && user.active && passwordMatches) {
       await recordAdminLogin(user.id, { currentHash: user.passwordHash, password });
       const token = createSessionToken(user.id, user.sessionVersion);
-      if (token) return { kind: "session", token };
+      if (token) return { kind: "session", token, account: accountActor(user) };
     }
-    return { kind: "failed" };
+    return user
+      ? { kind: "failed", account: accountActor(user), reason: user.active ? "wrong_password" : "inactive" }
+      : { kind: "failed" };
   } catch {
     return { kind: "error", response: NextResponse.json({ error: "auth_unavailable" }, { status: 503 }) };
   }
@@ -134,8 +156,22 @@ export async function POST(request: Request) {
   if (outcome.kind === "error") return outcome.response;
   // A failed attempt stays counted (it was reserved above).
   if (outcome.kind === "failed") {
+    // Only attempts on an existing account are logged (unknown emails would only add noise).
+    if (outcome.account) {
+      await recordAdminActivity(
+        outcome.account,
+        "auth.loginFailed",
+        { type: "user", id: outcome.account.id, label: outcome.account.name },
+        outcome.reason ? { reason: outcome.reason } : undefined,
+      );
+    }
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
   }
+  await recordAdminActivity(outcome.account, "auth.login", {
+    type: "user",
+    id: outcome.account.id,
+    label: outcome.account.name,
+  });
 
   const response = NextResponse.json({ ok: true });
   response.cookies.set(ADMIN_SESSION_COOKIE, outcome.token, sessionCookieOptions());

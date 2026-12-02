@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { rejectWithoutAdminSession, requireAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
+import { productTranslationLocales } from "@/lib/product-translations";
+import { diffValues, recordAdminActivity, type ActivityChange } from "@/lib/services/activity-log";
 import {
   deleteAdminProduct,
   getAdminProduct,
   ProductSaveError,
   updateAdminProduct,
+  type AdminProductDetails,
 } from "@/lib/services/products";
-import { parseNewProductInput } from "@/lib/validators/product";
+import type { AdminProduct } from "@/lib/demo-data";
+import { parseNewProductInput, type NewProductInput } from "@/lib/validators/product";
 import {
   bufferRequestWithinProductImageLimit,
   contentLengthExceedsProductImageLimit,
@@ -20,6 +24,41 @@ import { isCrossOriginRequest } from "@/lib/request-origin";
 
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ referenceCode: string }> };
+
+/** What changed in a product edit, for the activity log. */
+function productChanges(
+  before: AdminProductDetails,
+  input: NewProductInput,
+  saved: AdminProduct,
+  newPhotos: number,
+): ActivityChange[] {
+  const path = (parts: string[]) => parts.join(" · ");
+  const changes = diffValues([
+    ["reference", before.referenceCode, input.referenceCode || before.referenceCode],
+    ["nameFr", before.translations.fr.name, input.translations?.fr?.name ?? before.translations.fr.name],
+    ["name", before.name, input.name],
+    ["descriptionFr", before.translations.fr.description, input.translations?.fr?.description ?? before.translations.fr.description],
+    ["description", before.description, input.description],
+    ["price", before.price.toFixed(2), Number(input.price).toFixed(2)],
+    ["quantity", before.quantity, input.quantity],
+    ["size", before.size, input.size],
+    ["material", before.material, input.material],
+    ["status", before.status, input.status.toLowerCase()],
+    ["category", path(before.categoryPath), saved.category === "—" ? "" : saved.category],
+    ["secondLocation", before.extraCategoryPaths.map(path), saved.extraCategories ?? []],
+    ["showOnHero", before.showOnHero ? "✓" : null, (input.showOnHero ?? before.showOnHero) ? "✓" : null],
+  ]);
+  // Other languages: only which ones changed.
+  const otherLocales = productTranslationLocales.filter((locale) => {
+    if (locale === "fr") return false;
+    const next = input.translations?.[locale];
+    const current = before.translations[locale];
+    return next !== undefined && (next.name !== current.name || next.description !== current.description || next.material !== current.material);
+  });
+  if (otherLocales.length) changes.push({ field: "translations", from: null, to: otherLocales.join(", ") });
+  if (newPhotos) changes.push({ field: "photos", from: String(before.images.length), to: String(newPhotos) });
+  return changes;
+}
 
 export async function GET(request: Request, { params }: RouteContext) {
   const denied = await rejectWithoutAdminSession(request);
@@ -40,8 +79,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   if (contentLengthExceedsProductImageLimit(request.headers.get("content-length"))) {
     return NextResponse.json({ error: "request_too_large" }, { status: 413 });
@@ -71,6 +110,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
   let uploadedUrls: string[] = [];
   try {
     const { referenceCode } = await params;
+    // Read before saving, to log what changed.
+    const before = await getAdminProduct(referenceCode).catch(() => null);
     if (files.length) uploadedUrls = await storeProductImageFiles(files);
     const result = await updateAdminProduct(
       referenceCode,
@@ -80,6 +121,13 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (result.previousImages.length) {
       await deleteProductImageFiles(result.previousImages).catch(() => undefined);
     }
+    const changes = before ? productChanges(before, parsed.data, result.product, uploadedUrls.length) : [];
+    await recordAdminActivity(
+      admin,
+      "product.update",
+      { type: "product", id: result.product.reference, label: result.product.name },
+      { changes },
+    );
     return NextResponse.json(result.product);
   } catch (error) {
     await deleteProductImageFiles(uploadedUrls).catch(() => undefined);
@@ -100,18 +148,28 @@ export async function DELETE(request: Request, { params }: RouteContext) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   }
   try {
     const { referenceCode } = await params;
+    // Read before deleting, so the log keeps the name and the main facts.
+    const before = await getAdminProduct(referenceCode).catch(() => null);
     const imageUrls = await deleteAdminProduct(referenceCode);
     if (!imageUrls) {
       return NextResponse.json({ error: "product_not_found" }, { status: 404 });
     }
     await deleteProductImageFiles(imageUrls).catch(() => undefined);
+    await recordAdminActivity(
+      admin,
+      "product.delete",
+      { type: "product", id: referenceCode, label: before?.translations.fr.name || before?.name || referenceCode },
+      before
+        ? { price: before.price.toFixed(2), category: before.categoryPath.join(" · "), photos: before.images.length }
+        : undefined,
+    );
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "product_delete_failed" }, { status: 500 });

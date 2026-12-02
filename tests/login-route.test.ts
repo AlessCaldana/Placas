@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   revokeAdminSessions: vi.fn(),
   verifyPassword: vi.fn(),
   verifyAgainstDummyHash: vi.fn(),
+  findSessionUser: vi.fn(),
+  recordAdminActivity: vi.fn(),
 }));
 
 vi.mock("@/lib/services/admin-users", async (importOriginal) => ({
@@ -15,6 +17,12 @@ vi.mock("@/lib/services/admin-users", async (importOriginal) => ({
   findLoginUser: mocks.findLoginUser,
   recordAdminLogin: mocks.recordAdminLogin,
   revokeAdminSessions: mocks.revokeAdminSessions,
+  findSessionUser: mocks.findSessionUser,
+}));
+
+vi.mock("@/lib/services/activity-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/activity-log")>()),
+  recordAdminActivity: mocks.recordAdminActivity,
 }));
 
 vi.mock("@/lib/password", async (importOriginal) => ({
@@ -56,6 +64,15 @@ beforeEach(() => {
   mocks.revokeAdminSessions.mockReset().mockResolvedValue(true);
   mocks.verifyPassword.mockReset().mockResolvedValue(false);
   mocks.verifyAgainstDummyHash.mockReset().mockResolvedValue(false);
+  mocks.findSessionUser.mockReset().mockResolvedValue({
+    id: USER_ID,
+    email: "owner@example.com",
+    name: "Owner",
+    role: "SUPERADMIN",
+    active: true,
+    sessionVersion: 7,
+  });
+  mocks.recordAdminActivity.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -161,6 +178,33 @@ describe("POST /api/auth/login", () => {
     expect(device).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/api/auth", maxAge: 90 * 24 * 60 * 60 });
     expect(verifyDeviceToken(device?.value, "maria@example.com")).toBe(true);
     expect(verifyDeviceToken(device?.value, "other@example.com")).toBe(false);
+    expect(mocks.recordAdminActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: USER_ID, name: "Maria", email: "maria@example.com" }),
+      "auth.login",
+      { type: "user", id: USER_ID, label: "Maria" },
+    );
+  });
+
+  it("logs a wrong password on an existing account, but not on unknown emails", async () => {
+    mocks.findLoginUser.mockResolvedValueOnce({
+      id: USER_ID,
+      email: "maria@example.com",
+      name: "Maria",
+      role: "ADMIN",
+      active: true,
+      sessionVersion: 2,
+      passwordHash: "scrypt$...",
+    });
+    expect((await login(loginRequest({ email: "maria@example.com", password: "wrong" }))).status).toBe(401);
+    expect(mocks.recordAdminActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: USER_ID, name: "Maria" }),
+      "auth.loginFailed",
+      { type: "user", id: USER_ID, label: "Maria" },
+      { reason: "wrong_password" },
+    );
+    mocks.recordAdminActivity.mockClear();
+    expect((await login(loginRequest({ email: "nobody@example.com", password: "wrong" }))).status).toBe(401);
+    expect(mocks.recordAdminActivity).not.toHaveBeenCalled();
   });
 
   it("refuses accent and width variants of the stored email, even with the right password", async () => {
@@ -247,6 +291,11 @@ describe("POST /api/auth/logout", () => {
     expect(response.status).toBe(200);
     expect(mocks.revokeAdminSessions).toHaveBeenCalledWith(USER_ID, 7);
     expect(response.headers.get("set-cookie")).toMatch(new RegExp(`${ADMIN_SESSION_COOKIE}=;`));
+    expect(mocks.recordAdminActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: USER_ID, name: "Owner" }),
+      "auth.logout",
+      { type: "user", id: USER_ID, label: "Owner" },
+    );
   });
 
   it("keeps the device cookie (it is not a session)", async () => {

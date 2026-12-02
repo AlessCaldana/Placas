@@ -351,6 +351,17 @@ function orderTopDown(ids: string[], byId: ReadonlyMap<string, CategoryTreeNode>
   return [...ids].sort((a, b) => depth(a) - depth(b));
 }
 
+/** Base name and parent of a category (for the activity log), or null. */
+export async function findCategorySummary(
+  id: string,
+): Promise<{ name: string; parentName: string | null; active: boolean } | null> {
+  const row = await getDb().category.findUnique({
+    where: { id },
+    select: { name: true, active: true, parent: { select: { name: true } } },
+  });
+  return row ? { name: row.name, parentName: row.parent?.name ?? null, active: row.active } : null;
+}
+
 export async function deleteAdminCategory(
   id: string,
 ): Promise<"deleted" | "not_found" | "in_use"> {

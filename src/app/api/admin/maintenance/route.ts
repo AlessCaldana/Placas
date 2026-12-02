@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
 import { bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
+import { recordAdminActivity } from "@/lib/services/activity-log";
 import { parseMaintenanceInput, readMaintenanceState, setMaintenanceState } from "@/lib/services/maintenance";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export async function PUT(request: Request) {
   try {
     const saved = await setMaintenanceState(input);
     console.info("maintenance_mode_changed", { enabled: saved.enabled, by: admin.id });
+    await recordAdminActivity(admin, "maintenance.update", { type: "settings" }, { enabled: saved.enabled });
     return NextResponse.json(saved, { headers: NO_STORE });
   } catch (error) {
     console.error("maintenance_save_failed", error);

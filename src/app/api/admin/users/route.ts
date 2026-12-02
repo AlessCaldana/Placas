@@ -4,6 +4,7 @@ import { adminUserErrorResponse } from "@/lib/admin-user-errors";
 import { isDatabaseConfigured } from "@/lib/db";
 import { BODY_LIMITS, bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
+import { recordAdminActivity } from "@/lib/services/activity-log";
 import { createAdminUser, listAdminUsers } from "@/lib/services/admin-users";
 import { parseCreateAdminUserInput } from "@/lib/validators/admin-user";
 
@@ -45,6 +46,12 @@ export async function POST(request: Request) {
 
   try {
     const user = await createAdminUser(parsed.value);
+    await recordAdminActivity(
+      admin,
+      "user.create",
+      { type: "user", id: user.id, label: `${user.name} (${user.email})` },
+      { role: user.role },
+    );
     return NextResponse.json({ ...user, isSelf: false }, { status: 201 });
   } catch (error) {
     return adminUserErrorResponse(error, "user_save_failed");

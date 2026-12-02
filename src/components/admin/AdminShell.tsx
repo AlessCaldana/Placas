@@ -33,6 +33,8 @@ const items: NavItem[] = [
   { href: "/admin/impostazioni", label: "admin.nav.settings", icon: "settings" },
 ];
 const usersItem: NavItem = { href: "/admin/utenti", label: "admin.nav.users", icon: "users" };
+// Activity log: SUPERADMIN only, like the accounts page.
+const activityItem: NavItem = { href: "/admin/attivita", label: "admin.nav.activity", icon: "eye" };
 const accountItem: NavItem = { href: "/admin/account", label: "admin.nav.account", icon: "user" };
 
 export function AdminShell({
@@ -53,7 +55,9 @@ export function AdminShell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { t } = useLocale();
-  const navItems = user.canManageUsers ? [...items, usersItem, accountItem] : [...items, accountItem];
+  const navItems = user.canManageUsers
+    ? [...items, usersItem, activityItem, accountItem]
+    : [...items, accountItem];
   const userName = user.dev
     ? t("admin.identity.devName")
     : user.bootstrap

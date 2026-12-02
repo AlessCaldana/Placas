@@ -280,16 +280,41 @@ model Review {
 // self-describing scrypt format of src/lib/password-core.mjs. Raising
 // sessionVersion invalidates every session cookie issued for the user.
 model AdminUser {
-  id             String    @id @default(uuid()) @db.Char(36)
-  email          String    @unique @db.VarChar(254)
-  name           String    @db.VarChar(120)
-  role           AdminRole @default(ADMIN)
-  passwordHash   String    @db.Text
-  active         Boolean   @default(true)
-  sessionVersion Int       @default(0)
-  lastLoginAt    DateTime? @db.DateTime(3)
-  createdAt      DateTime  @default(now()) @db.DateTime(3)
-  updatedAt      DateTime  @default(now()) @updatedAt @db.DateTime(3)
+  id             String          @id @default(uuid()) @db.Char(36)
+  email          String          @unique @db.VarChar(254)
+  name           String          @db.VarChar(120)
+  role           AdminRole       @default(ADMIN)
+  passwordHash   String          @db.Text
+  active         Boolean         @default(true)
+  sessionVersion Int             @default(0)
+  lastLoginAt    DateTime?       @db.DateTime(3)
+  createdAt      DateTime        @default(now()) @db.DateTime(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.DateTime(3)
+  activities     AdminActivity[]
 
   @@map("admin_users")
+}
+
+/// What each panel account did (activity log). Only a SUPERADMIN can read it.
+/// The name and email are copied so the entry stays readable after the account
+/// is renamed or deleted.
+model AdminActivity {
+  id          String     @id @default(uuid()) @db.Char(36)
+  actorId     String?    @db.Char(36)
+  actor       AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName   String     @db.VarChar(120)
+  actorEmail  String?    @db.VarChar(254)
+  /// e.g. "product.update", "category.delete", "auth.login".
+  action      String     @db.VarChar(40)
+  targetType  String?    @db.VarChar(40)
+  targetId    String?    @db.VarChar(64)
+  targetLabel String?    @db.VarChar(200)
+  /// Extra facts, such as the fields that changed ({ changes: [{ field, from, to }] }).
+  details     Json?
+  createdAt   DateTime   @default(now()) @db.DateTime(3)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("admin_activities")
 }

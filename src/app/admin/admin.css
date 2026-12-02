@@ -3194,3 +3194,125 @@ a.dashboard-task > svg {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* Registro attività (/admin/attivita): only for SUPERADMIN. */
+.activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+.activity-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.activity-retention {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.activity-empty {
+  color: var(--muted);
+}
+.activity-count {
+  margin: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--a70-border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.activity-item {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--a70-border);
+  border-left: 4px solid transparent;
+}
+.activity-item:last-child {
+  border-bottom: 0;
+}
+.activity-item.activity-delete {
+  border-left-color: var(--a70-red);
+}
+.activity-item.activity-warning {
+  border-left-color: var(--a70-mustard);
+  background: var(--a70-mustard-tint);
+}
+.activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.activity-head time {
+  min-width: 150px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.activity-actor {
+  color: var(--a70-brown);
+}
+.activity-target {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 600;
+}
+.activity-target code {
+  font-size: 12px;
+}
+.activity-details {
+  margin: 6px 0 0;
+  padding-left: 160px;
+  list-style: none;
+  font-size: 13px;
+}
+.activity-details li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.activity-details li > span {
+  color: var(--muted);
+}
+.activity-details del {
+  color: var(--a70-red-text);
+}
+.activity-details ins {
+  text-decoration: none;
+  font-weight: 600;
+}
+.activity-none {
+  margin: 6px 0 0 160px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.activity-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--a70-border);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .activity-head time {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+  .activity-details,
+  .activity-none {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}

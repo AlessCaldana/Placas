@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { rejectWithoutAdminSession, requireAdmin } from "@/lib/admin-auth";
+import { recordAdminActivity } from "@/lib/services/activity-log";
 import { createAdminProduct, listAdminProducts, ProductSaveError } from "@/lib/services/products";
 import { isDatabaseConfigured } from "@/lib/db";
 import { parseNewProductInput } from "@/lib/validators/product";
@@ -35,8 +36,8 @@ export async function POST(request: Request) {
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) return unavailableResponse();
   if (contentLengthExceedsProductImageLimit(request.headers.get("content-length"))) {
     return NextResponse.json({ error: "request_too_large" }, { status: 413 });
@@ -80,9 +81,14 @@ export async function POST(request: Request) {
   let imageUrls: string[] = [];
   try {
     imageUrls = await storeProductImageFiles(files);
-    return NextResponse.json(await createAdminProduct(parsed.data, imageUrls), {
-      status: 201,
-    });
+    const product = await createAdminProduct(parsed.data, imageUrls);
+    await recordAdminActivity(
+      admin,
+      "product.create",
+      { type: "product", id: product.reference, label: product.name },
+      { status: parsed.data.status.toLowerCase(), photos: imageUrls.length },
+    );
+    return NextResponse.json(product, { status: 201 });
   } catch (error) {
     await deleteProductImageFiles(imageUrls).catch(() => undefined);
     if (error instanceof ProductSaveError) {

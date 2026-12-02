@@ -38,4 +38,10 @@ describe("admin page guards", () => {
       expect(source).toMatch(/await requireAdminPage\(/);
     },
   );
+
+  // Accounts and the activity log are for the owner only: an ADMIN is sent back to /admin.
+  it.each([["utenti"], ["attivita"]])("%s requires the SUPERADMIN role", (folder) => {
+    const source = readFileSync(path.join(ADMIN_DIR, folder, "page.tsx"), "utf8");
+    expect(source).toMatch(/await requireAdminPage\(\{ role: "SUPERADMIN" \}\)/);
+  });
 });

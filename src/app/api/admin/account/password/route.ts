@@ -10,6 +10,7 @@ import {
 } from "@/lib/login-rate-limit";
 import { BODY_LIMITS, bodyErrorResponse, readBoundedJson } from "@/lib/request-body";
 import { isCrossOriginRequest } from "@/lib/request-origin";
+import { recordAdminActivity } from "@/lib/services/activity-log";
 import { AdminUserError, changeOwnPassword } from "@/lib/services/admin-users";
 import { parsePasswordChangeInput } from "@/lib/validators/admin-user";
 
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
   }
 
   completePasswordChangeAttempt(admin.id);
+  await recordAdminActivity(admin, "account.password", { type: "user", id: admin.id, label: admin.name });
   const response = NextResponse.json({ ok: true });
   const session = createSessionToken(admin.id, sessionVersion);
   if (session) response.cookies.set(ADMIN_SESSION_COOKIE, session, sessionCookieOptions());

@@ -197,6 +197,22 @@ export async function setReviewStatus(
   }
 }
 
+/** "Mario R. · 5★", as the public site shows the author, for the activity log. */
+export function reviewLabel(review: { firstName: string; lastName: string; rating: number }): string {
+  const initial = review.lastName.trim().charAt(0);
+  return `${review.firstName.trim()}${initial ? ` ${initial}.` : ""} · ${review.rating}★`;
+}
+
+/** Label of a review before it is deleted, or null when it does not exist. */
+export async function findReviewLabel(id: string): Promise<string | null> {
+  if (!isUuid(id)) return null;
+  const row = await getDb().review.findUnique({
+    where: { id },
+    select: { firstName: true, lastName: true, rating: true },
+  });
+  return row ? reviewLabel(row) : null;
+}
+
 export async function deleteReview(id: string): Promise<boolean> {
   if (!isUuid(id)) return false;
   const deleted = await getDb().review.deleteMany({ where: { id } });

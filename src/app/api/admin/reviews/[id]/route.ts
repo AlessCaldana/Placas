@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { rejectWithoutAdminSession } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
 import { bufferRequestWithinProductImageLimit } from "@/lib/product-images";
-import { deleteReview, setReviewStatus } from "@/lib/services/reviews";
+import { recordAdminActivity } from "@/lib/services/activity-log";
+import { deleteReview, findReviewLabel, reviewLabel, setReviewStatus } from "@/lib/services/reviews";
 import { isUuid, parseReviewStatusInput } from "@/lib/validators/review";
 import { isCrossOriginRequest } from "@/lib/request-origin";
 
@@ -25,8 +26,8 @@ export async function PATCH(
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   }
@@ -38,9 +39,14 @@ export async function PATCH(
 
   try {
     const review = await setReviewStatus(id, status);
-    return review
-      ? NextResponse.json(review)
-      : NextResponse.json({ error: "review_not_found" }, { status: 404 });
+    if (!review) return NextResponse.json({ error: "review_not_found" }, { status: 404 });
+    await recordAdminActivity(
+      admin,
+      "review.status",
+      { type: "review", id, label: reviewLabel(review) },
+      { status: review.status.toLowerCase() },
+    );
+    return NextResponse.json(review);
   } catch {
     return NextResponse.json({ error: "review_save_failed" }, { status: 500 });
   }
@@ -53,18 +59,19 @@ export async function DELETE(
   if (isCrossOriginRequest(request)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
-  const denied = await rejectWithoutAdminSession(request);
-  if (denied) return denied;
+  const admin = await requireAdmin(request);
+  if (admin instanceof NextResponse) return admin;
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "database_not_configured" }, { status: 503 });
   }
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: "review_not_found" }, { status: 404 });
   try {
+    const label = await findReviewLabel(id).catch(() => null);
     const deleted = await deleteReview(id);
-    return deleted
-      ? NextResponse.json({ ok: true })
-      : NextResponse.json({ error: "review_not_found" }, { status: 404 });
+    if (!deleted) return NextResponse.json({ error: "review_not_found" }, { status: 404 });
+    await recordAdminActivity(admin, "review.delete", { type: "review", id, label });
+    return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "review_delete_failed" }, { status: 500 });
   }
