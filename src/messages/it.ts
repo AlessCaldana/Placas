@@ -1,6 +1,6 @@
 // Textos visibles de la interfaz (italiano). Los nombres internos van en inglés.
 export const it = {
-  site: { name: "PLACA", tagline: "Decorative Italiane" },
+  site: { name: "PLACA", tagline: "Targhe in metallo vintage" },
   nav: { home: "Home", catalog: "Catalogo", contact: "Contatti" },
   cta: {
     whatsapp: "Scrivici su WhatsApp",

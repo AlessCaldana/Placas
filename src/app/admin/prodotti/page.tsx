@@ -17,12 +17,13 @@ export default async function ProductsPage() {
   const databaseConfigured = isDatabaseConfigured();
   let products = adminProducts;
   let databaseError = false;
-  let databaseMessage = "admin.database.demoData";
+  // Only problems are announced: nothing is shown when the catalogue loads normally.
+  let databaseMessage: string | null = "admin.database.demoData";
 
   if (databaseConfigured) {
     try {
       products = await listAdminProducts();
-      databaseMessage = "admin.database.connected";
+      databaseMessage = null;
     } catch {
       products = [];
       databaseError = true;
@@ -41,12 +42,14 @@ export default async function ProductsPage() {
           </Link>
         }
       />
-      <p
-        className={databaseError ? "field-error" : "preview-banner"}
-        role={databaseError ? "alert" : "status"}
-      >
-        {t(databaseMessage)}
-      </p>
+      {databaseMessage && (
+        <p
+          className={databaseError ? "field-error" : "preview-banner"}
+          role={databaseError ? "alert" : "status"}
+        >
+          {t(databaseMessage)}
+        </p>
+      )}
       {databaseError ? null : <ProductSearchTable products={products} />}
     </>
   );

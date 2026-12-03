@@ -10,38 +10,98 @@ import type { AdminProduct } from "@/lib/demo-data";
 import { matchesMultilingualSearch } from "@/lib/search";
 import { categoryMessageKey } from "@/messages";
 
-const sortOptions = ["referenceAsc", "referenceDesc", "views", "newest"] as const;
-type SortOption = (typeof sortOptions)[number];
+export type SortKey = "name" | "reference" | "category" | "size" | "price" | "quantity" | "views" | "state" | "newest";
+export type SortDirection = "asc" | "desc";
+export type ProductSort = { key: SortKey; dir: SortDirection };
 
-const sortLabels: Record<SortOption, string> = {
-  referenceAsc: "admin.products.sortReferenceAsc",
-  referenceDesc: "admin.products.sortReferenceDesc",
-  views: "admin.products.sortViews",
-  newest: "admin.products.sortNewest",
+/** Ready-made orders of the "sort by" menu (the only way to sort on phones, where the table becomes cards). */
+const presets = {
+  referenceAsc: { key: "reference", dir: "asc", label: "admin.products.sortReferenceAsc" },
+  referenceDesc: { key: "reference", dir: "desc", label: "admin.products.sortReferenceDesc" },
+  priceAsc: { key: "price", dir: "asc", label: "admin.products.sortPriceAsc" },
+  priceDesc: { key: "price", dir: "desc", label: "admin.products.sortPriceDesc" },
+  quantityDesc: { key: "quantity", dir: "desc", label: "admin.products.sortQuantity" },
+  viewsDesc: { key: "views", dir: "desc", label: "admin.products.sortViews" },
+  nameAsc: { key: "name", dir: "asc", label: "admin.products.sortName" },
+  newest: { key: "newest", dir: "asc", label: "admin.products.sortNewest" },
+} as const satisfies Record<string, ProductSort & { label: string }>;
+type PresetId = keyof typeof presets;
+
+/** First click on a column: numbers people want to see "most first" start from the highest. */
+const firstDirection: Record<SortKey, SortDirection> = {
+  name: "asc",
+  reference: "asc",
+  category: "asc",
+  size: "asc",
+  price: "asc",
+  quantity: "desc",
+  views: "desc",
+  state: "asc",
+  newest: "asc",
 };
 
+const stateOrder: Record<AdminProduct["state"], number> = { published: 0, unavailable: 1, draft: 2 };
+
 /**
- * Products in the chosen order. References compare their numbers as numbers
- * (PFD-9 before PFD-10), because they are not created in order. "newest" keeps
- * the order the server sends (most recently created first).
+ * Products in the chosen order. References and sizes compare their numbers as
+ * numbers (PFD-9 before PFD-10). An empty value (no quantity, no price) always
+ * goes last, whatever the direction. Ties keep the reference order. "newest"
+ * ascending is the order the server sends (most recently created first).
  */
-export function sortAdminProducts(products: AdminProduct[], sort: SortOption, locale: string): AdminProduct[] {
-  if (sort === "newest") return products;
+export function sortAdminProducts(products: AdminProduct[], sort: ProductSort, locale: string): AdminProduct[] {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  const sign = sort.dir === "asc" ? 1 : -1;
+  if (sort.key === "newest") return sort.dir === "asc" ? products : [...products].reverse();
   const byReference = (a: AdminProduct, b: AdminProduct) => collator.compare(a.reference, b.reference);
-  const sorted = [...products];
-  if (sort === "referenceAsc") sorted.sort(byReference);
-  else if (sort === "referenceDesc") sorted.sort((a, b) => byReference(b, a));
-  else sorted.sort((a, b) => (b.views ?? 0) - (a.views ?? 0) || byReference(a, b));
-  return sorted;
+  const value = (product: AdminProduct): string | number | null => {
+    switch (sort.key) {
+      case "name": return product.name;
+      case "reference": return product.reference;
+      case "category": return product.category === "—" ? null : product.category;
+      case "size": return product.size || null;
+      case "price": return product.price > 0 ? product.price : null;
+      case "quantity": return product.qty;
+      case "views": return product.views ?? null;
+      case "state": return stateOrder[product.state];
+      default: return null; // "newest" is handled above
+    }
+  };
+  return [...products].sort((a, b) => {
+    const va = value(a);
+    const vb = value(b);
+    if (va === null || vb === null) return va === vb ? byReference(a, b) : va === null ? 1 : -1;
+    const compared = typeof va === "number" && typeof vb === "number" ? va - vb : collator.compare(String(va), String(vb));
+    return compared * sign || byReference(a, b);
+  });
 }
+
+/** Next order after a click on the title of column `key`. */
+export function nextSort(current: ProductSort, key: SortKey): ProductSort {
+  if (current.key !== key) return { key, dir: firstDirection[key] };
+  return { key, dir: current.dir === "asc" ? "desc" : "asc" };
+}
+
+const columns: { key: SortKey; label: string }[] = [
+  { key: "name", label: "admin.products.name" },
+  { key: "reference", label: "admin.products.reference" },
+  { key: "category", label: "admin.products.category" },
+  { key: "size", label: "admin.products.size" },
+  { key: "price", label: "admin.products.price" },
+  { key: "quantity", label: "admin.products.quantity" },
+  { key: "views", label: "admin.products.views" },
+  { key: "state", label: "admin.products.state" },
+];
 
 export function ProductSearchTable({ products }: { products: AdminProduct[] }) {
   const { locale, t } = useLocale();
   const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const numbers = new Intl.NumberFormat(locale);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortOption>("referenceAsc");
+  const [sort, setSort] = useState<ProductSort>({ key: "reference", dir: "asc" });
+  const presetId = (Object.keys(presets) as PresetId[]).find(
+    (id) => presets[id].key === sort.key && presets[id].dir === sort.dir,
+  );
+  const sortedColumn = columns.find((column) => column.key === sort.key);
   const visibleProducts = sortAdminProducts(
     products.filter((product) =>
       matchesMultilingualSearch(
@@ -72,10 +132,22 @@ export function ProductSearchTable({ products }: { products: AdminProduct[] }) {
         </label>
         <label className="product-sort">
           <span>{t("admin.products.sortLabel")}</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
-            {sortOptions.map((option) => (
-              <option key={option} value={option}>
-                {t(sortLabels[option])}
+          <select
+            value={presetId ?? ""}
+            onChange={(event) => {
+              const preset = presets[event.target.value as PresetId];
+              if (preset) setSort({ key: preset.key, dir: preset.dir });
+            }}
+          >
+            {/* An order chosen by clicking a column that has no ready-made entry. */}
+            {!presetId && sortedColumn && (
+              <option value="" disabled>
+                {t(sortedColumn.label)} {sort.dir === "asc" ? "↑" : "↓"}
+              </option>
+            )}
+            {(Object.keys(presets) as PresetId[]).map((id) => (
+              <option key={id} value={id}>
+                {t(presets[id].label)}
               </option>
             ))}
           </select>
@@ -86,14 +158,27 @@ export function ProductSearchTable({ products }: { products: AdminProduct[] }) {
           <table className="product-table">
             <thead>
               <tr>
-                <th>{t("admin.products.name")}</th>
-                <th>{t("admin.products.reference")}</th>
-                <th>{t("admin.products.category")}</th>
-                <th>{t("admin.products.size")}</th>
-                <th>{t("admin.products.price")}</th>
-                <th>{t("admin.products.quantity")}</th>
-                <th>{t("admin.products.views")}</th>
-                <th>{t("admin.products.state")}</th>
+                {columns.map((column) => {
+                  const active = sort.key === column.key;
+                  return (
+                    <th
+                      key={column.key}
+                      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+                    >
+                      <button
+                        type="button"
+                        className={active ? "sort-header is-active" : "sort-header"}
+                        onClick={() => setSort((current) => nextSort(current, column.key))}
+                        title={t("admin.products.sortColumn").replace("{column}", t(column.label))}
+                      >
+                        {t(column.label)}
+                        <span className="sort-arrow" aria-hidden="true">
+                          {active ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}
+                        </span>
+                      </button>
+                    </th>
+                  );
+                })}
                 <th>{t("admin.products.actions")}</th>
               </tr>
             </thead>

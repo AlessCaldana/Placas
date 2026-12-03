@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { PhotoZoom } from "./PhotoZoom";
 import type { PublicCatalogProduct } from "@/lib/services/products";
 import { translate, type Locale } from "@/messages";
 
@@ -31,6 +32,8 @@ export function ProductDetailsDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ignoreNextCloseEvent = useRef(false);
   const touchStartX = useRef<number | null>(null);
+  // Full-screen viewer of the photo (zoom with two fingers, double tap or + / −).
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   useEffect(() => {
     if (!product.id) return;
@@ -183,7 +186,9 @@ export function ProductDetailsDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) closeDialog();
       }}
-      onClose={() => {
+      onClose={(event) => {
+        // Only this dialog's own close (not the photo viewer's inside it).
+        if (event.target !== event.currentTarget) return;
         if (ignoreNextCloseEvent.current) {
           ignoreNextCloseEvent.current = false;
           return;
@@ -211,7 +216,20 @@ export function ProductDetailsDialog({
           }}
         >
           {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} style={styles.photo} />
+            <>
+              <button
+                type="button"
+                className="product-photo-zoom"
+                onClick={() => setZoomOpen(true)}
+                aria-label={t("product.zoom")}
+                style={{ display: "block", width: "100%", height: "100%", padding: 0, border: 0, background: "none", cursor: "zoom-in" }}
+              >
+                <img src={product.imageUrl} alt={product.name} style={styles.photo} />
+              </button>
+              <span className="product-photo-zoom-badge" aria-hidden="true">
+                <Icon name="search" size={18} />
+              </span>
+            </>
           ) : (
             <span aria-hidden="true">{product.name.charAt(0)}</span>
           )}
@@ -259,6 +277,20 @@ export function ProductDetailsDialog({
           </div>
         </div>
       </div>
+      {zoomOpen && product.imageUrl && (
+        <PhotoZoom
+          src={product.imageUrl}
+          alt={product.name}
+          labels={{
+            title: t("product.zoom"),
+            close: t("product.zoomClose"),
+            zoomIn: t("product.zoomIn"),
+            zoomOut: t("product.zoomOut"),
+            hint: t("product.zoomHint"),
+          }}
+          onClose={() => setZoomOpen(false)}
+        />
+      )}
     </dialog>
   );
 }

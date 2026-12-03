@@ -23,7 +23,10 @@ export function ProductCard({
         role={product.imageUrl ? undefined : "img"}
         aria-label={product.imageUrl ? undefined : translate(locale, "featured.preview").replace("{name}", product.name)}
       >
-        {product.imageUrl && <img className="product-photo" src={product.imageUrl} alt={product.name} />}
+        {/* Lazy: a category can hold hundreds of photos; only the visible ones are downloaded. */}
+        {product.imageUrl && (
+          <img className="product-photo" src={product.imageUrl} alt={product.name} loading="lazy" decoding="async" />
+        )}
         <span className={`product-status ${unavailable ? "is-unavailable" : "is-available"}`}>
           {translate(locale, unavailable ? "featured.unavailable" : "featured.available")}
         </span>

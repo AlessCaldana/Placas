@@ -2888,15 +2888,16 @@ footer :focus-visible {
   }
   /* minmax(0, …): una palabra larga del nombre ("Strandpromenade") no ensancha la ficha. */
   .product-dialog-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Larger photo on phones (was 260px with 42px margins); a tap opens the zoom viewer. */
   .product-dialog-image,
   .product-dialog-image img {
-    min-height: 260px !important;
-    height: 260px !important;
+    min-height: min(56vh, 420px) !important;
+    height: min(56vh, 420px) !important;
   }
   .product-dialog-image { font-size: 150px; }
   .product-dialog-image img {
-    padding: 42px !important;
-    max-height: 260px !important;
+    padding: 52px 50px 40px !important;
+    max-height: min(56vh, 420px) !important;
   }
   .product-dialog-copy { padding: 30px 24px !important; max-height: none !important; overflow: visible !important; }
   .product-dialog-copy h2 { padding-right: 25px; hyphens: auto; }
@@ -4461,4 +4462,134 @@ footer :focus-visible {
 }
 .maintenance-admin-bar :focus-visible {
   outline-color: var(--r70-brown-dark);
+}
+
+/* Photo of the product dialog: the whole photo is a button that opens the zoom viewer. */
+.product-photo-zoom:focus-visible {
+  outline: 3px solid var(--r70-mustard);
+  outline-offset: -6px;
+}
+.product-photo-zoom-badge {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--r70-brown-dark);
+  border-radius: 50%;
+  background: #fbf7eee6;
+  color: var(--r70-brown-dark);
+  pointer-events: none;
+}
+
+/* Full-screen zoom viewer (PhotoZoom.tsx). */
+.photo-zoom {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #14110e;
+  color: #fff;
+  overflow: hidden;
+}
+.photo-zoom::backdrop {
+  background: #14110e;
+}
+.photo-zoom-viewport {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* One finger scrolls the zoomed photo; two fingers are handled by the viewer. */
+  touch-action: pan-x pan-y;
+  cursor: zoom-in;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.photo-zoom-viewport.is-zoomed {
+  cursor: zoom-out;
+}
+.photo-zoom-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.photo-zoom-stage img {
+  display: block;
+  max-width: none;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+.photo-zoom-close {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #f3ead7;
+  border-radius: 50%;
+  background: #14110ecc;
+  color: #f3ead7;
+  cursor: pointer;
+}
+.photo-zoom-tools {
+  position: fixed;
+  left: 50%;
+  bottom: max(48px, calc(env(safe-area-inset-bottom) + 40px));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #f3ead759;
+  border-radius: 999px;
+  background: #14110ecc;
+  transform: translateX(-50%);
+}
+.photo-zoom-tools button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #f3ead7;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-zoom-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.photo-zoom-tools span {
+  min-width: 52px;
+  text-align: center;
+  font: 600 13px "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.photo-zoom-close:focus-visible,
+.photo-zoom-tools button:focus-visible {
+  outline: 3px solid var(--r70-mustard);
+  outline-offset: 2px;
+}
+.photo-zoom-hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  margin: 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  color: #f3ead7b3;
+  font: 500 12px "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
 }

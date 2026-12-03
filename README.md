@@ -1,4 +1,4 @@
-# PLACA — Decorative Italiane
+# PLACA — PFdeco, targhe in metallo vintage
 
 Web pública (catálogo) + panel privado de administración. Next.js (App Router) · TypeScript · Tailwind CSS · PostgreSQL · Prisma.
 

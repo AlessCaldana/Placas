@@ -73,6 +73,16 @@ const copy = {
     "featured.showAll": "Vedi tutti i prodotti ({n})",
     "featured.showFeatured": "Mostra solo quelli in evidenza",
     "product.close": "Chiudi dettagli prodotto",
+
+    "product.zoom": "Ingrandisci la foto",
+
+    "product.zoomIn": "Ingrandisci",
+
+    "product.zoomOut": "Riduci",
+
+    "product.zoomClose": "Chiudi la foto",
+
+    "product.zoomHint": "Allarga con due dita o tocca due volte per ingrandire",
     "product.previous": "Prodotto precedente",
     "product.next": "Prodotto successivo",
     "product.position": "{n} di {total}",
@@ -469,6 +479,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Codice (decrescente)",
     "admin.products.sortViews": "Più visti",
     "admin.products.sortNewest": "Più recenti",
+
+    "admin.products.sortPriceAsc": "Prezzo: dal più basso",
+
+    "admin.products.sortPriceDesc": "Prezzo: dal più alto",
+
+    "admin.products.sortQuantity": "Quantità: dalla più alta",
+
+    "admin.products.sortName": "Nome: A → Z",
+
+    "admin.products.sortColumn": "Ordina per {column}",
     "admin.database.demoData":
       "Database non configurato: vengono mostrati dati dimostrativi.",
     "admin.database.connected":
@@ -1050,6 +1070,16 @@ const copy = {
     "featured.showAll": "Ver todos los productos ({n})",
     "featured.showFeatured": "Mostrar solo los destacados",
     "product.close": "Cerrar detalles del producto",
+
+    "product.zoom": "Ampliar la foto",
+
+    "product.zoomIn": "Ampliar",
+
+    "product.zoomOut": "Reducir",
+
+    "product.zoomClose": "Cerrar la foto",
+
+    "product.zoomHint": "Separa dos dedos o toca dos veces para ampliar",
     "product.previous": "Producto anterior",
     "product.next": "Producto siguiente",
     "product.position": "{n} de {total}",
@@ -1446,6 +1476,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Código (descendente)",
     "admin.products.sortViews": "Más vistos",
     "admin.products.sortNewest": "Más recientes",
+
+    "admin.products.sortPriceAsc": "Precio: de menor a mayor",
+
+    "admin.products.sortPriceDesc": "Precio: de mayor a menor",
+
+    "admin.products.sortQuantity": "Cantidad: de mayor a menor",
+
+    "admin.products.sortName": "Nombre: A → Z",
+
+    "admin.products.sortColumn": "Ordenar por {column}",
     "admin.database.demoData":
       "Base de datos sin configurar: se muestran datos de demostración.",
     "admin.database.connected":
@@ -2028,6 +2068,16 @@ const copy = {
     "featured.showAll": "Voir tous les produits ({n})",
     "featured.showFeatured": "Afficher seulement la sélection",
     "product.close": "Fermer les détails du produit",
+
+    "product.zoom": "Agrandir la photo",
+
+    "product.zoomIn": "Zoomer",
+
+    "product.zoomOut": "Dézoomer",
+
+    "product.zoomClose": "Fermer la photo",
+
+    "product.zoomHint": "Écartez deux doigts ou touchez deux fois pour agrandir",
     "product.previous": "Produit précédent",
     "product.next": "Produit suivant",
     "product.position": "{n} sur {total}",
@@ -2426,6 +2476,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Référence (décroissante)",
     "admin.products.sortViews": "Les plus vus",
     "admin.products.sortNewest": "Les plus récents",
+
+    "admin.products.sortPriceAsc": "Prix : du moins cher",
+
+    "admin.products.sortPriceDesc": "Prix : du plus cher",
+
+    "admin.products.sortQuantity": "Quantité : la plus grande",
+
+    "admin.products.sortName": "Nom : A → Z",
+
+    "admin.products.sortColumn": "Trier par {column}",
     "admin.database.demoData":
       "Base de données non configurée : affichage des données de démonstration.",
     "admin.database.connected":
@@ -3006,6 +3066,16 @@ const copy = {
     "featured.showAll": "See all products ({n})",
     "featured.showFeatured": "Show featured only",
     "product.close": "Close product details",
+
+    "product.zoom": "Enlarge the photo",
+
+    "product.zoomIn": "Zoom in",
+
+    "product.zoomOut": "Zoom out",
+
+    "product.zoomClose": "Close the photo",
+
+    "product.zoomHint": "Spread two fingers or tap twice to zoom in",
     "product.previous": "Previous product",
     "product.next": "Next product",
     "product.position": "{n} of {total}",
@@ -3403,6 +3473,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Reference (descending)",
     "admin.products.sortViews": "Most viewed",
     "admin.products.sortNewest": "Newest",
+
+    "admin.products.sortPriceAsc": "Price: low to high",
+
+    "admin.products.sortPriceDesc": "Price: high to low",
+
+    "admin.products.sortQuantity": "Quantity: high to low",
+
+    "admin.products.sortName": "Name: A → Z",
+
+    "admin.products.sortColumn": "Sort by {column}",
     "admin.database.demoData": "Database not configured: showing demo data.",
     "admin.database.connected":
       "Catalog connected to the database.",
@@ -3979,6 +4059,16 @@ const copy = {
     "featured.showAll": "Bekijk alle producten ({n})",
     "featured.showFeatured": "Toon alleen uitgelichte producten",
     "product.close": "Productdetails sluiten",
+
+    "product.zoom": "Foto vergroten",
+
+    "product.zoomIn": "Inzoomen",
+
+    "product.zoomOut": "Uitzoomen",
+
+    "product.zoomClose": "Foto sluiten",
+
+    "product.zoomHint": "Spreid twee vingers of tik twee keer om in te zoomen",
     "product.previous": "Vorig product",
     "product.next": "Volgend product",
     "product.position": "{n} van {total}",
@@ -4373,6 +4463,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Referentie (aflopend)",
     "admin.products.sortViews": "Meest bekeken",
     "admin.products.sortNewest": "Nieuwste",
+
+    "admin.products.sortPriceAsc": "Prijs: laag naar hoog",
+
+    "admin.products.sortPriceDesc": "Prijs: hoog naar laag",
+
+    "admin.products.sortQuantity": "Aantal: hoog naar laag",
+
+    "admin.products.sortName": "Naam: A → Z",
+
+    "admin.products.sortColumn": "Sorteren op {column}",
     "admin.database.demoData": "Database niet ingesteld: voorbeeldgegevens worden getoond.",
     "admin.database.connected": "Catalogus verbonden met de database.",
     "admin.database.unavailable": "De database is niet bereikbaar. Controleer DATABASE_URL.",
@@ -4942,6 +5042,16 @@ const copy = {
     "featured.showAll": "Alle Produkte ansehen ({n})",
     "featured.showFeatured": "Nur empfohlene anzeigen",
     "product.close": "Produktdetails schließen",
+
+    "product.zoom": "Foto vergrößern",
+
+    "product.zoomIn": "Vergrößern",
+
+    "product.zoomOut": "Verkleinern",
+
+    "product.zoomClose": "Foto schließen",
+
+    "product.zoomHint": "Mit zwei Fingern spreizen oder zweimal tippen zum Vergrößern",
     "product.previous": "Vorheriges Produkt",
     "product.next": "Nächstes Produkt",
     "product.position": "{n} von {total}",
@@ -5339,6 +5449,16 @@ const copy = {
     "admin.products.sortReferenceDesc": "Artikelnummer (absteigend)",
     "admin.products.sortViews": "Meistgesehen",
     "admin.products.sortNewest": "Neueste",
+
+    "admin.products.sortPriceAsc": "Preis: aufsteigend",
+
+    "admin.products.sortPriceDesc": "Preis: absteigend",
+
+    "admin.products.sortQuantity": "Menge: absteigend",
+
+    "admin.products.sortName": "Name: A → Z",
+
+    "admin.products.sortColumn": "Sortieren nach {column}",
     "admin.database.demoData": "Datenbank nicht eingerichtet: Es werden Beispieldaten angezeigt.",
     "admin.database.connected":
       "Katalog mit der Datenbank verbunden.",

@@ -112,7 +112,7 @@ export function AdminShell({
               <small>{userRole}</small>
             </span>
           </p>
-          <LocaleSwitcher />
+          <LocaleSwitcher showName />
           <Link href="/" className="admin-public-link">
             <Icon name="arrow" size={19} />
             {t("admin.publicSite")}

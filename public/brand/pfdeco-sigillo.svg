@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="960" height="960">
-  <title>PFdeco · Decorative Italiane</title>
+  <title>PFdeco · Style vintage</title>
   <defs>
     <path id="ring" d="M120,120 m-90,0 a90,90 0 1,1 180,0 a90,90 0 1,1 -180,0"/>
     <clipPath id="sun"><circle cx="120" cy="120" r="72"/></clipPath>
@@ -7,7 +7,7 @@
   <circle cx="120" cy="120" r="116" fill="#3d2216"/>
   <circle cx="120" cy="120" r="108" fill="none" stroke="#e0a526" stroke-width="3"/>
   <circle cx="120" cy="120" r="78" fill="none" stroke="#e0a526" stroke-width="3"/>
-  <text font-family="'DM Sans', Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="5" fill="#f3ead7"><textPath href="#ring">PFDECO · DECORATIVE ITALIANE ·</textPath></text>
+  <text font-family="'DM Sans', Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="5" fill="#f3ead7"><textPath href="#ring">PFDECO · STYLE VINTAGE · TARGHE ·</textPath></text>
   <g clip-path="url(#sun)">
     <rect width="240" height="240" fill="#f3ead7"/>
     <rect y="132" width="240" height="11" fill="#e0a526"/>

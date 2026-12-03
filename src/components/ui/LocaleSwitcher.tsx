@@ -14,7 +14,8 @@ export const languages: Record<Locale, { name: string }> = {
   de: { name: "Deutsch" },
 };
 
-export function LocaleSwitcher() {
+/** `showName`: also writes the language name next to the flag (admin sidebar). */
+export function LocaleSwitcher({ showName = false }: { showName?: boolean }) {
   const { locale, setLocale, t } = useLocale();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -55,6 +56,7 @@ export function LocaleSwitcher() {
         onClick={() => setOpen((value) => !value)}
       >
         <span className="locale-current-flag" aria-hidden="true"><Flag locale={locale} height={16} /></span>
+        {showName && <span className="locale-current-name" aria-hidden="true">{selected.name}</span>}
         <i aria-hidden="true" />
       </button>
       {open && (

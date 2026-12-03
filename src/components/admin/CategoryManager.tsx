@@ -236,13 +236,12 @@ export function CategoryManager({
           </div>
         }
       />
+      {/* Only problems are announced: nothing is shown when the database works. */}
       {databaseError ? (
         <p className="field-error" role="alert">{t("admin.database.unavailable")}</p>
-      ) : databaseConfigured ? (
-        <p className="database-banner" role="status">{t("admin.database.connected")}</p>
-      ) : (
+      ) : !databaseConfigured ? (
         <PreviewBanner />
-      )}
+      ) : null}
       {mutationError && <p className="field-error" role="alert">{mutationError}</p>}
 
       <label className="category-search">
