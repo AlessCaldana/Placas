@@ -72,6 +72,8 @@
   "homepage": "https://github.com/AlessCaldana/Placas#readme",
   "overrides": {
     "minimatch": "^11.0.1",
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "flatted": "^3.5.1",
+    "mysql2": "^3.26.1"
   }
 }
