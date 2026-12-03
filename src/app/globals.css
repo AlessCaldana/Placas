@@ -4593,3 +4593,95 @@ footer :focus-visible {
   text-align: center;
   pointer-events: none;
 }
+
+/* Product photos (up to 8): main photo with a row of thumbnails below. */
+.product-dialog-media {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #ebe0c9;
+}
+.product-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 76px;
+  padding: 9px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  box-sizing: border-box;
+  border-top: 1px solid #d8c7a4;
+  scrollbar-width: thin;
+}
+.product-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #fbf7ee;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.product-thumb:hover {
+  opacity: 1;
+}
+.product-thumb.is-active {
+  border-color: var(--r70-brown-dark);
+  opacity: 1;
+}
+.product-thumb:focus-visible {
+  outline: 3px solid var(--r70-mustard);
+  outline-offset: 1px;
+}
+.product-dialog-media .product-thumb img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 0 !important;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+/* Zoom viewer: arrows and position when the product has several photos. */
+.photo-zoom-nav {
+  position: fixed;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-top: -23px;
+  border: 2px solid #f3ead7;
+  border-radius: 50%;
+  background: #14110ecc;
+  color: #f3ead7;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-zoom-nav.is-previous {
+  left: 12px;
+}
+.photo-zoom-nav.is-next {
+  right: 12px;
+}
+.photo-zoom-nav:focus-visible {
+  outline: 3px solid var(--r70-mustard);
+  outline-offset: 2px;
+}
+.photo-zoom-position {
+  position: fixed;
+  top: max(24px, calc(env(safe-area-inset-top) + 10px));
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #14110ecc;
+  color: #f3ead7;
+  font: 700 12px "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  transform: translateX(-50%);
+}

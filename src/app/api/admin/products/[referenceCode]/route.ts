@@ -11,7 +11,7 @@ import {
   type AdminProductDetails,
 } from "@/lib/services/products";
 import type { AdminProduct } from "@/lib/demo-data";
-import { parseNewProductInput, type NewProductInput } from "@/lib/validators/product";
+import { parseNewProductInput, resolveImageOrder, type NewProductInput } from "@/lib/validators/product";
 import {
   bufferRequestWithinProductImageLimit,
   contentLengthExceedsProductImageLimit,
@@ -30,7 +30,8 @@ function productChanges(
   before: AdminProductDetails,
   input: NewProductInput,
   saved: AdminProduct,
-  newPhotos: number,
+  /** The photo list saved, or undefined when the photos did not change. */
+  finalImages: readonly string[] | undefined,
 ): ActivityChange[] {
   const path = (parts: string[]) => parts.join(" · ");
   const changes = diffValues([
@@ -56,7 +57,10 @@ function productChanges(
     return next !== undefined && (next.name !== current.name || next.description !== current.description || next.material !== current.material);
   });
   if (otherLocales.length) changes.push({ field: "translations", from: null, to: otherLocales.join(", ") });
-  if (newPhotos) changes.push({ field: "photos", from: String(before.images.length), to: String(newPhotos) });
+  // Photos added, removed or moved: the count before and after.
+  if (finalImages && finalImages.join("|") !== before.images.join("|")) {
+    changes.push({ field: "photos", from: String(before.images.length), to: String(finalImages.length) });
+  }
   return changes;
 }
 
@@ -110,18 +114,27 @@ export async function PUT(request: Request, { params }: RouteContext) {
   let uploadedUrls: string[] = [];
   try {
     const { referenceCode } = await params;
-    // Read before saving, to log what changed.
+    // Read before saving, to log what changed and to check the photos kept.
     const before = await getAdminProduct(referenceCode).catch(() => null);
-    if (files.length) uploadedUrls = await storeProductImageFiles(files);
-    const result = await updateAdminProduct(
-      referenceCode,
-      parsed.data,
-      files.length ? uploadedUrls : undefined,
-    );
-    if (result.previousImages.length) {
-      await deleteProductImageFiles(result.previousImages).catch(() => undefined);
+    const order = parsed.data.imageOrder;
+    if (order) {
+      if (!before) return NextResponse.json({ error: "product_not_found" }, { status: 404 });
+      // Same check as after the upload, before writing any file.
+      const placeholders = files.map((_, index) => `pending-${index}`);
+      if (!resolveImageOrder(order, before.images, placeholders)) {
+        return NextResponse.json({ error: "invalid_product" }, { status: 400 });
+      }
     }
-    const changes = before ? productChanges(before, parsed.data, result.product, uploadedUrls.length) : [];
+    if (files.length) uploadedUrls = await storeProductImageFiles(files);
+    // With an order: kept photos and new ones in that order. Without: new files replace all.
+    const finalUrls = order && before
+      ? resolveImageOrder(order, before.images, uploadedUrls) ?? undefined
+      : files.length ? uploadedUrls : undefined;
+    const result = await updateAdminProduct(referenceCode, parsed.data, finalUrls);
+    // Only the photos that are no longer used leave the disk.
+    const removed = finalUrls ? result.previousImages.filter((url) => !finalUrls.includes(url)) : [];
+    if (removed.length) await deleteProductImageFiles(removed).catch(() => undefined);
+    const changes = before ? productChanges(before, parsed.data, result.product, finalUrls) : [];
     await recordAdminActivity(
       admin,
       "product.update",

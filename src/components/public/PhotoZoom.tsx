@@ -15,6 +15,10 @@ export type PhotoZoomLabels = {
   zoomIn: string;
   zoomOut: string;
   hint: string;
+  previous: string;
+  next: string;
+  /** "{n} / {total}" */
+  position: string;
 };
 
 const clamp = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
@@ -27,16 +31,22 @@ const clamp = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value))
  * dialogs).
  */
 export function PhotoZoom({
-  src,
+  photos,
+  startIndex = 0,
   alt,
   labels,
   onClose,
 }: {
-  src: string;
+  /** Every photo of the product, in order. */
+  photos: readonly string[];
+  startIndex?: number;
   alt: string;
   labels: PhotoZoomLabels;
   onClose: () => void;
 }) {
+  const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), photos.length - 1));
+  const src = photos[index];
+  const many = photos.length > 1;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const natural = useRef<{ w: number; h: number } | null>(null);
@@ -83,6 +93,18 @@ export function PhotoZoom({
       viewport.scrollTop = top;
     });
   }, []);
+
+  /** Shows another photo, back at 100%. */
+  const goTo = (next: number) => {
+    if (!many) return;
+    const target = (next + photos.length) % photos.length;
+    scaleRef.current = 1;
+    setScale(1);
+    setFitted(null);
+    natural.current = null;
+    setIndex(target);
+    viewportRef.current?.scrollTo({ left: 0, top: 0 });
+  };
 
   const pointIn = (clientX: number, clientY: number) => {
     const box = viewportRef.current?.getBoundingClientRect();
@@ -133,8 +155,12 @@ export function PhotoZoom({
         event.stopPropagation();
         onClose();
       }}
-      // Keys stay here: the arrows must not browse the products behind the viewer.
-      onKeyDown={(event) => event.stopPropagation()}
+      // Keys stay here: the arrows change photo, never the product behind the viewer.
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "ArrowLeft") goTo(index - 1);
+        else if (event.key === "ArrowRight") goTo(index + 1);
+      }}
       onClick={(event) => {
         // A click on the dark background (not on the photo or a button) closes it.
         if (event.target === event.currentTarget) dialogRef.current?.close();
@@ -163,6 +189,7 @@ export function PhotoZoom({
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photos are served as they are */}
           <img
+            key={src}
             src={src}
             alt={alt}
             draggable={false}
@@ -183,6 +210,19 @@ export function PhotoZoom({
           +
         </button>
       </div>
+      {many && (
+        <>
+          <button type="button" className="photo-zoom-nav is-previous" onClick={() => goTo(index - 1)} aria-label={labels.previous}>
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button type="button" className="photo-zoom-nav is-next" onClick={() => goTo(index + 1)} aria-label={labels.next}>
+            <span aria-hidden="true">›</span>
+          </button>
+          <span className="photo-zoom-position" aria-live="polite">
+            {labels.position.replace("{n}", String(index + 1)).replace("{total}", String(photos.length))}
+          </span>
+        </>
+      )}
       <p className="photo-zoom-hint">{labels.hint}</p>
       <button type="button" className="photo-zoom-close" onClick={() => dialogRef.current?.close()} aria-label={labels.close} autoFocus>
         <Icon name="x" size={22} />

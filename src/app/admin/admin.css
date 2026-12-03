@@ -3373,3 +3373,90 @@ a.dashboard-task > svg {
     padding-left: 0;
   }
 }
+
+/* Product form: photos (up to 8), the first one is the main photo. */
+.photo-count {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.photo-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--a70-border);
+  border-radius: 10px;
+  background: var(--a70-cream);
+}
+.photo-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--a70-mustard);
+  color: var(--a70-brown-dark);
+  font-size: 10px;
+  font-weight: 700;
+}
+.photo-badge.is-new {
+  left: auto;
+  right: 5px;
+  background: var(--a70-brown);
+  color: var(--a70-cream);
+}
+.photo-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+  background: linear-gradient(transparent, #3d2216b3);
+}
+.photo-actions button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fbf7eee6;
+  color: var(--a70-brown-dark);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-actions button.is-remove {
+  background: var(--a70-red);
+  color: #fff;
+}
+.photo-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.photo-actions button:focus-visible {
+  outline: 2px solid var(--a70-mustard);
+  outline-offset: 1px;
+}
+.photo-full {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--a70-mustard-tint);
+  font-size: 13px;
+}

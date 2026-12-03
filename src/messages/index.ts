@@ -83,6 +83,16 @@ const copy = {
     "product.zoomClose": "Chiudi la foto",
 
     "product.zoomHint": "Allarga con due dita o tocca due volte per ingrandire",
+
+    "product.photos": "Foto del prodotto",
+
+    "product.photoNumber": "Foto {n} di {total}",
+
+    "product.photoPrevious": "Foto precedente",
+
+    "product.photoNext": "Foto successiva",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Prodotto precedente",
     "product.next": "Prodotto successivo",
     "product.position": "{n} di {total}",
@@ -568,6 +578,26 @@ const copy = {
     "admin.form.choosePhotos": "Scegli le foto",
     "admin.form.photoHint": "JPG, PNG o WebP; fino a 8 immagini da 5 MB ciascuna",
     "admin.form.tooManyImages": "Puoi caricare al massimo 8 immagini.",
+
+    "admin.form.photosCount": "{n} di {max} foto",
+
+    "admin.form.photoMain": "Principale",
+
+    "admin.form.photoNew": "Nuova",
+
+    "admin.form.photoNumber": "Foto {n}",
+
+    "admin.form.photoRemove": "Togli questa foto",
+
+    "admin.form.photoMoveLeft": "Sposta prima",
+
+    "admin.form.photoMoveRight": "Sposta dopo",
+
+    "admin.form.addPhotos": "Aggiungi foto",
+
+    "admin.form.photosFull": "Hai già 8 foto: togline una per aggiungerne un’altra.",
+
+    "admin.form.photosOrderHint": "La prima foto è quella principale, che si vede nel catalogo. Usa ‹ › per cambiare l’ordine.",
     "admin.form.imageTooLarge": "Ogni immagine deve pesare al massimo 5 MB.",
     "admin.form.requestTooLarge": "La richiesta supera il limite di caricamento.",
     "admin.form.invalidImageType": "Usa immagini JPG, PNG o WebP.",
@@ -1080,6 +1110,16 @@ const copy = {
     "product.zoomClose": "Cerrar la foto",
 
     "product.zoomHint": "Separa dos dedos o toca dos veces para ampliar",
+
+    "product.photos": "Fotos del producto",
+
+    "product.photoNumber": "Foto {n} de {total}",
+
+    "product.photoPrevious": "Foto anterior",
+
+    "product.photoNext": "Foto siguiente",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Producto anterior",
     "product.next": "Producto siguiente",
     "product.position": "{n} de {total}",
@@ -1565,6 +1605,26 @@ const copy = {
     "admin.form.choosePhotos": "Elegir fotos",
     "admin.form.photoHint": "JPG, PNG o WebP; hasta 8 imágenes de 5 MB cada una",
     "admin.form.tooManyImages": "Puedes cargar un máximo de 8 imágenes.",
+
+    "admin.form.photosCount": "{n} de {max} fotos",
+
+    "admin.form.photoMain": "Principal",
+
+    "admin.form.photoNew": "Nueva",
+
+    "admin.form.photoNumber": "Foto {n}",
+
+    "admin.form.photoRemove": "Quitar esta foto",
+
+    "admin.form.photoMoveLeft": "Mover antes",
+
+    "admin.form.photoMoveRight": "Mover después",
+
+    "admin.form.addPhotos": "Añadir fotos",
+
+    "admin.form.photosFull": "Ya tienes 8 fotos: quita una para añadir otra.",
+
+    "admin.form.photosOrderHint": "La primera foto es la principal, la que se ve en el catálogo. Usa ‹ › para cambiar el orden.",
     "admin.form.imageTooLarge": "Cada imagen puede pesar como máximo 5 MB.",
     "admin.form.requestTooLarge": "La solicitud supera el límite de carga.",
     "admin.form.invalidImageType": "Usa imágenes JPG, PNG o WebP.",
@@ -2078,6 +2138,16 @@ const copy = {
     "product.zoomClose": "Fermer la photo",
 
     "product.zoomHint": "Écartez deux doigts ou touchez deux fois pour agrandir",
+
+    "product.photos": "Photos du produit",
+
+    "product.photoNumber": "Photo {n} sur {total}",
+
+    "product.photoPrevious": "Photo précédente",
+
+    "product.photoNext": "Photo suivante",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Produit précédent",
     "product.next": "Produit suivant",
     "product.position": "{n} sur {total}",
@@ -2564,6 +2634,26 @@ const copy = {
     "admin.form.choosePhotos": "Choisir les photos",
     "admin.form.photoHint": "JPG, PNG ou WebP ; jusqu'à 8 images de 5 Mo chacune",
     "admin.form.tooManyImages": "Vous pouvez charger 8 images au maximum.",
+
+    "admin.form.photosCount": "{n} sur {max} photos",
+
+    "admin.form.photoMain": "Principale",
+
+    "admin.form.photoNew": "Nouvelle",
+
+    "admin.form.photoNumber": "Photo {n}",
+
+    "admin.form.photoRemove": "Retirer cette photo",
+
+    "admin.form.photoMoveLeft": "Déplacer avant",
+
+    "admin.form.photoMoveRight": "Déplacer après",
+
+    "admin.form.addPhotos": "Ajouter des photos",
+
+    "admin.form.photosFull": "Vous avez déjà 8 photos : retirez-en une pour en ajouter une autre.",
+
+    "admin.form.photosOrderHint": "La première photo est la principale, celle du catalogue. Utilisez ‹ › pour changer l’ordre.",
     "admin.form.imageTooLarge": "Chaque image peut peser jusqu'à 5 Mo.",
     "admin.form.requestTooLarge": "La requête dépasse la limite d'envoi.",
     "admin.form.invalidImageType": "Utilisez des images JPG, PNG ou WebP.",
@@ -3076,6 +3166,16 @@ const copy = {
     "product.zoomClose": "Close the photo",
 
     "product.zoomHint": "Spread two fingers or tap twice to zoom in",
+
+    "product.photos": "Product photos",
+
+    "product.photoNumber": "Photo {n} of {total}",
+
+    "product.photoPrevious": "Previous photo",
+
+    "product.photoNext": "Next photo",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Previous product",
     "product.next": "Next product",
     "product.position": "{n} of {total}",
@@ -3558,6 +3658,26 @@ const copy = {
     "admin.form.choosePhotos": "Choose photos",
     "admin.form.photoHint": "JPG, PNG, or WebP; up to 8 images at 5 MB each",
     "admin.form.tooManyImages": "You can upload up to 8 images.",
+
+    "admin.form.photosCount": "{n} of {max} photos",
+
+    "admin.form.photoMain": "Main",
+
+    "admin.form.photoNew": "New",
+
+    "admin.form.photoNumber": "Photo {n}",
+
+    "admin.form.photoRemove": "Remove this photo",
+
+    "admin.form.photoMoveLeft": "Move earlier",
+
+    "admin.form.photoMoveRight": "Move later",
+
+    "admin.form.addPhotos": "Add photos",
+
+    "admin.form.photosFull": "You already have 8 photos: remove one to add another.",
+
+    "admin.form.photosOrderHint": "The first photo is the main one, shown in the catalogue. Use ‹ › to change the order.",
     "admin.form.imageTooLarge": "Each image can be up to 5 MB.",
     "admin.form.requestTooLarge": "The upload request exceeds the allowed size.",
     "admin.form.invalidImageType": "Use JPG, PNG, or WebP images.",
@@ -4069,6 +4189,16 @@ const copy = {
     "product.zoomClose": "Foto sluiten",
 
     "product.zoomHint": "Spreid twee vingers of tik twee keer om in te zoomen",
+
+    "product.photos": "Productfoto's",
+
+    "product.photoNumber": "Foto {n} van {total}",
+
+    "product.photoPrevious": "Vorige foto",
+
+    "product.photoNext": "Volgende foto",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Vorig product",
     "product.next": "Volgend product",
     "product.position": "{n} van {total}",
@@ -4546,6 +4676,26 @@ const copy = {
     "admin.form.choosePhotos": "Foto's kiezen",
     "admin.form.photoHint": "JPG, PNG of WebP; maximaal 8 afbeeldingen van elk 5 MB",
     "admin.form.tooManyImages": "Je kunt maximaal 8 afbeeldingen uploaden.",
+
+    "admin.form.photosCount": "{n} van {max} foto's",
+
+    "admin.form.photoMain": "Hoofdfoto",
+
+    "admin.form.photoNew": "Nieuw",
+
+    "admin.form.photoNumber": "Foto {n}",
+
+    "admin.form.photoRemove": "Deze foto verwijderen",
+
+    "admin.form.photoMoveLeft": "Naar voren",
+
+    "admin.form.photoMoveRight": "Naar achteren",
+
+    "admin.form.addPhotos": "Foto's toevoegen",
+
+    "admin.form.photosFull": "Je hebt al 8 foto's: verwijder er een om een andere toe te voegen.",
+
+    "admin.form.photosOrderHint": "De eerste foto is de hoofdfoto die in de catalogus staat. Gebruik ‹ › om de volgorde te wijzigen.",
     "admin.form.imageTooLarge": "Elke afbeelding mag maximaal 5 MB zijn.",
     "admin.form.requestTooLarge": "De upload is groter dan toegestaan.",
     "admin.form.invalidImageType": "Gebruik JPG-, PNG- of WebP-afbeeldingen.",
@@ -5052,6 +5202,16 @@ const copy = {
     "product.zoomClose": "Foto schließen",
 
     "product.zoomHint": "Mit zwei Fingern spreizen oder zweimal tippen zum Vergrößern",
+
+    "product.photos": "Produktfotos",
+
+    "product.photoNumber": "Foto {n} von {total}",
+
+    "product.photoPrevious": "Vorheriges Foto",
+
+    "product.photoNext": "Nächstes Foto",
+
+    "product.photoPosition": "{n} / {total}",
     "product.previous": "Vorheriges Produkt",
     "product.next": "Nächstes Produkt",
     "product.position": "{n} von {total}",
@@ -5534,6 +5694,26 @@ const copy = {
     "admin.form.choosePhotos": "Fotos auswählen",
     "admin.form.photoHint": "JPG, PNG oder WebP; bis zu 8 Bilder mit je 5 MB",
     "admin.form.tooManyImages": "Du kannst bis zu 8 Bilder hochladen.",
+
+    "admin.form.photosCount": "{n} von {max} Fotos",
+
+    "admin.form.photoMain": "Hauptfoto",
+
+    "admin.form.photoNew": "Neu",
+
+    "admin.form.photoNumber": "Foto {n}",
+
+    "admin.form.photoRemove": "Dieses Foto entfernen",
+
+    "admin.form.photoMoveLeft": "Nach vorne",
+
+    "admin.form.photoMoveRight": "Nach hinten",
+
+    "admin.form.addPhotos": "Fotos hinzufügen",
+
+    "admin.form.photosFull": "Du hast schon 8 Fotos: Entferne eins, um ein anderes hinzuzufügen.",
+
+    "admin.form.photosOrderHint": "Das erste Foto ist das Hauptfoto im Katalog. Mit ‹ › änderst du die Reihenfolge.",
     "admin.form.imageTooLarge": "Jedes Bild darf höchstens 5 MB groß sein.",
     "admin.form.requestTooLarge": "Der Upload überschreitet die zulässige Größe.",
     "admin.form.invalidImageType": "Verwende Bilder im Format JPG, PNG oder WebP.",

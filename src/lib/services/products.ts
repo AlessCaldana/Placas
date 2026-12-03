@@ -25,7 +25,7 @@ import {
   type ProductTranslations,
 } from "@/lib/product-translations";
 import type { Locale } from "@/messages";
-import { draftCategoryPlaceholder, type NewProductInput } from "@/lib/validators/product";
+import { draftCategoryPlaceholder, productMaxImages, type NewProductInput } from "@/lib/validators/product";
 
 export type PublicCatalogProduct = {
   id: string;
@@ -45,7 +45,10 @@ export type PublicCatalogProduct = {
   /** True when the product's category or any ancestor counts as "articoli". */
   countsAsItems: boolean;
   available: boolean;
+  /** Main photo (the first of `imageUrls`), or null without photos. */
   imageUrl: string | null;
+  /** Every photo of the product in order, at most `productMaxImages`. */
+  imageUrls: string[];
   quantity: number | null;
   /**
    * Italian name, every translated name, brand, model and the category names of
@@ -78,7 +81,7 @@ export async function listPublicProducts(locale: Locale = "it"): Promise<PublicC
     db.product.findMany({
       where: { status: "PUBLISHED", category: activeCategoryBranchWhere },
       include: {
-        images: { orderBy: { position: "asc" }, take: 1 },
+        images: { orderBy: { position: "asc" }, take: productMaxImages, select: { url: true } },
         translations: { select: { locale: true, name: true, description: true, material: true } },
         extraCategories: { select: { categoryId: true } },
       },
@@ -114,6 +117,7 @@ export async function listPublicProducts(locale: Locale = "it"): Promise<PublicC
       tone: index % 4,
       available: product.status === "PUBLISHED" && !isOutOfStock(product.quantity),
       imageUrl: product.images[0]?.url ?? null,
+      imageUrls: product.images.map((image) => image.url),
       quantity: product.quantity,
       categoryIds: [...new Set([chain, ...extraChains].flatMap((branch) => branch.map((category) => category.id)))],
       countsAsItems: chainCountsAsItems(chain),

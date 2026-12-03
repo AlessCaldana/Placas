@@ -107,6 +107,7 @@ export default async function Home() {
       countsAsItems: false,
       available: product.available !== false && product.quantity !== 0,
       imageUrl: product.imageUrl ?? null,
+      imageUrls: product.imageUrl ? [product.imageUrl] : [],
       quantity: product.quantity ?? null,
       searchText: buildProductSearchText(product),
     };

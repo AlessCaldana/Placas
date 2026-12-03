@@ -34,6 +34,13 @@ export function ProductDetailsDialog({
   const touchStartX = useRef<number | null>(null);
   // Full-screen viewer of the photo (zoom with two fingers, double tap or + / −).
   const [zoomOpen, setZoomOpen] = useState(false);
+  // Photos of the product (up to 8) and the one on screen; back to the first when the product changes.
+  const photos = product.imageUrls?.length ? product.imageUrls : product.imageUrl ? [product.imageUrl] : [];
+  const [photo, setPhoto] = useState({ productId: product.id, index: 0 });
+  const photoIndex = photo.productId === product.id ? Math.min(photo.index, Math.max(0, photos.length - 1)) : 0;
+  const showPhoto = (index: number) => setPhoto({ productId: product.id, index });
+  const currentPhoto = photos[photoIndex] ?? null;
+  const hasThumbs = photos.length > 1;
 
   useEffect(() => {
     if (!product.id) return;
@@ -104,11 +111,12 @@ export function ProductDetailsDialog({
       gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
       minHeight: 530,
     },
-    // Same height for every product, so the dialog does not jump while browsing.
+    // Same height for every product, so the dialog does not jump while browsing
+    // (with thumbnails, the photo gives them the space below it).
     image: {
       position: "relative" as const,
       width: "100%",
-      height: imageAreaHeight,
+      height: hasThumbs ? `calc(${imageAreaHeight} - 76px)` : imageAreaHeight,
       minHeight: 0,
       display: "grid",
       placeItems: "center",
@@ -200,8 +208,9 @@ export function ProductDetailsDialog({
         ×
       </button>
       <div className="product-dialog-layout" style={styles.layout}>
+        <div className="product-dialog-media">
         <div
-          className={`product-dialog-image tone-${product.tone}${product.imageUrl ? " has-image" : ""}`}
+          className={`product-dialog-image tone-${product.tone}${currentPhoto ? " has-image" : ""}`}
           style={styles.image}
           onTouchStart={(event) => {
             touchStartX.current = event.touches[0]?.clientX ?? null;
@@ -210,12 +219,19 @@ export function ProductDetailsDialog({
             const start = touchStartX.current;
             const end = event.changedTouches[0]?.clientX;
             touchStartX.current = null;
-            if (!canBrowse || start === null || end === undefined || Math.abs(end - start) < 50) return;
-            if (end < start) onNext?.();
-            else onPrevious?.();
+            if (start === null || end === undefined || Math.abs(end - start) < 50) return;
+            // A swipe goes through the product's photos first, then to the next/previous product.
+            if (end < start) {
+              if (photoIndex < photos.length - 1) showPhoto(photoIndex + 1);
+              else if (canBrowse) onNext?.();
+            } else if (photoIndex > 0) {
+              showPhoto(photoIndex - 1);
+            } else if (canBrowse) {
+              onPrevious?.();
+            }
           }}
         >
-          {product.imageUrl ? (
+          {currentPhoto ? (
             <>
               <button
                 type="button"
@@ -224,7 +240,7 @@ export function ProductDetailsDialog({
                 aria-label={t("product.zoom")}
                 style={{ display: "block", width: "100%", height: "100%", padding: 0, border: 0, background: "none", cursor: "zoom-in" }}
               >
-                <img src={product.imageUrl} alt={product.name} style={styles.photo} />
+                <img src={currentPhoto} alt={product.name} style={styles.photo} />
               </button>
               <span className="product-photo-zoom-badge" aria-hidden="true">
                 <Icon name="search" size={18} />
@@ -249,6 +265,24 @@ export function ProductDetailsDialog({
               </span>
             </>
           )}
+        </div>
+        {hasThumbs && (
+          <div className="product-thumbs" role="group" aria-label={t("product.photos")}>
+            {photos.map((url, index) => (
+              <button
+                key={url}
+                type="button"
+                className={index === photoIndex ? "product-thumb is-active" : "product-thumb"}
+                onClick={() => showPhoto(index)}
+                aria-label={t("product.photoNumber").replace("{n}", String(index + 1)).replace("{total}", String(photos.length))}
+                aria-current={index === photoIndex ? "true" : undefined}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photos are served as they are */}
+                <img src={url} alt="" loading="lazy" decoding="async" />
+              </button>
+            ))}
+          </div>
+        )}
         </div>
         <div className="product-dialog-copy" style={styles.copy}>
           <small style={{ color: "var(--muted)", fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase" }}>{product.path}</small>
@@ -277,9 +311,10 @@ export function ProductDetailsDialog({
           </div>
         </div>
       </div>
-      {zoomOpen && product.imageUrl && (
+      {zoomOpen && currentPhoto && (
         <PhotoZoom
-          src={product.imageUrl}
+          photos={photos}
+          startIndex={photoIndex}
           alt={product.name}
           labels={{
             title: t("product.zoom"),
@@ -287,6 +322,9 @@ export function ProductDetailsDialog({
             zoomIn: t("product.zoomIn"),
             zoomOut: t("product.zoomOut"),
             hint: t("product.zoomHint"),
+            previous: t("product.photoPrevious"),
+            next: t("product.photoNext"),
+            position: t("product.photoPosition"),
           }}
           onClose={() => setZoomOpen(false)}
         />

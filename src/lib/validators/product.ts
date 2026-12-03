@@ -57,7 +57,60 @@ export type NewProductInput = {
    * carousel). `undefined` keeps the stored value when editing (false on create).
    */
   showOnHero?: boolean;
+  /**
+   * Only when editing: the photos the product keeps, in order (the first is the
+   * main one), mixing stored photos ("keep") and the files sent with the request
+   * ("new", by their position among them). `undefined` = the old behaviour: new
+   * files, if any, replace every photo.
+   */
+  imageOrder?: ProductImageOrderItem[];
 };
+
+export type ProductImageOrderItem = { kind: "keep"; url: string } | { kind: "new"; index: number };
+
+/** Most photos a product can have. */
+export const productMaxImages = 8;
+
+const STORED_IMAGE_URL = /^\/uploads\/products\/[A-Za-z0-9-]+\.(?:jpg|png|webp)$/;
+
+/**
+ * Parses `imageOrder`: at most `productMaxImages` entries "keep:<stored url>" or
+ * "new:<file position>", without repeats. `data` is undefined when not sent.
+ */
+export function parseImageOrder(value: unknown): { ok: true; data: ProductImageOrderItem[] | undefined } | { ok: false } {
+  if (value === undefined || value === null) return { ok: true, data: undefined };
+  if (!Array.isArray(value) || value.length > productMaxImages) return { ok: false };
+  const items: ProductImageOrderItem[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== "string" || seen.has(entry)) return { ok: false };
+    seen.add(entry);
+    if (entry.startsWith("keep:") && STORED_IMAGE_URL.test(entry.slice(5))) {
+      items.push({ kind: "keep", url: entry.slice(5) });
+    } else if (/^new:[0-7]$/.test(entry)) {
+      items.push({ kind: "new", index: Number(entry.slice(4)) });
+    } else {
+      return { ok: false };
+    }
+  }
+  return { ok: true, data: items };
+}
+
+/**
+ * Final photo list of an edit: kept photos must belong to the product and every
+ * uploaded file must be used exactly once. Null when the order does not match.
+ */
+export function resolveImageOrder(
+  order: readonly ProductImageOrderItem[],
+  currentUrls: readonly string[],
+  uploadedUrls: readonly string[],
+): string[] | null {
+  const newIndexes = order.flatMap((item) => (item.kind === "new" ? [item.index] : []));
+  if (newIndexes.length !== uploadedUrls.length) return null;
+  if (newIndexes.some((index) => index >= uploadedUrls.length)) return null;
+  if (order.some((item) => item.kind === "keep" && !currentUrls.includes(item.url))) return null;
+  return order.map((item) => (item.kind === "keep" ? item.url : uploadedUrls[item.index]));
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -144,12 +197,14 @@ export function parseNewProductInput(
   const quantity = quantityText === null ? null : Number(quantityText);
   const translations = parseProductTranslationsInput(input.translations);
   const extraCategoryIds = parseExtraCategoryIds(input.extraCategoryIds, categoryId);
+  const imageOrder = parseImageOrder(input.imageOrder);
   const showOnHero = input.showOnHero;
   const tooLong = (field: unknown, max: number) => typeof field === "string" && field.trim().length > max;
 
   if (
     !translations.ok ||
     !extraCategoryIds.ok ||
+    !imageOrder.ok ||
     (showOnHero !== undefined && typeof showOnHero !== "boolean") ||
     (!isDraft && !referenceCode) ||
     referenceCode.length > 64 ||
@@ -196,6 +251,7 @@ export function parseNewProductInput(
       status,
       ...(translations.data ? { translations: translations.data } : {}),
       ...(typeof showOnHero === "boolean" ? { showOnHero } : {}),
+      ...(imageOrder.ok && imageOrder.data ? { imageOrder: imageOrder.data } : {}),
     },
   };
 }

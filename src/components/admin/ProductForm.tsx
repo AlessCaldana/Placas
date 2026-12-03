@@ -26,6 +26,7 @@ import {
 } from "@/lib/categories";
 import { cascadeFor, childrenOf, deepestChoice } from "@/lib/category-navigation";
 import type { AdminProductDetails } from "@/lib/services/products";
+import { productMaxImages } from "@/lib/validators/product";
 import type { AdminCategory } from "@/lib/services/categories";
 import {
   composeProductSize,
@@ -64,6 +65,22 @@ const tabLocales = productTranslationLocales.filter(
 type TabLocale = (typeof tabLocales)[number];
 
 const emptyText = (): ProductTranslationText => ({ name: "", description: "", material: "" });
+
+/**
+ * A photo in the form: one already saved (its URL) or a file chosen now, not yet
+ * uploaded (with a local preview). The first in the list is the main photo.
+ */
+type PhotoItem =
+  | { id: string; kind: "existing"; url: string }
+  | { id: string; kind: "new"; file: File; preview: string };
+
+// Same limits as the server (src/lib/product-images.ts).
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+const photoSrc = (photo: PhotoItem) => (photo.kind === "existing" ? photo.url : photo.preview);
+const savedPhotos = (urls: readonly string[]): PhotoItem[] =>
+  urls.map((url) => ({ id: url, kind: "existing" as const, url }));
 
 const states = [
   { value: "draft", label: "admin.status.draft", hint: "admin.form.draftHint" },
@@ -276,6 +293,15 @@ export function ProductForm({
   }));
   const [translationLocale, setTranslationLocale] = useState<TabLocale>(tabLocales[0]);
   const french = translations.fr;
+  // Photos of the product (up to productMaxImages), in order: the first is the main one.
+  const [photos, setPhotos] = useState<PhotoItem[]>(() => savedPhotos(initialProduct?.images ?? []));
+  const [photoError, setPhotoError] = useState("");
+  const photoCounter = useRef(0);
+  // Latest list, for releasing the previews when the form goes away.
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
   const dialog = useRef<CategoryDialogHandle>(null);
   const optionDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -288,6 +314,59 @@ export function ProductForm({
       optionDialog.current.showModal();
     }
   }, [activeOption]);
+
+  // Release the local previews when the form goes away.
+  useEffect(
+    () => () => {
+      for (const photo of photosRef.current) if (photo.kind === "new") URL.revokeObjectURL(photo.preview);
+    },
+    [],
+  );
+
+  /** Adds the chosen files after the current photos, up to productMaxImages. */
+  function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setPhotoError("");
+    const accepted: PhotoItem[] = [];
+    let error = "";
+    for (const file of Array.from(files)) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        error = t("admin.form.invalidImageType");
+        continue;
+      }
+      if (file.size <= 0 || file.size > MAX_PHOTO_BYTES) {
+        error = t("admin.form.imageTooLarge");
+        continue;
+      }
+      // Full: the "already 8 photos" note replaces the add button, no error needed.
+      if (photos.length + accepted.length >= productMaxImages) break;
+      photoCounter.current += 1;
+      accepted.push({ id: `new-${photoCounter.current}`, kind: "new", file, preview: URL.createObjectURL(file) });
+    }
+    if (accepted.length) setPhotos((current) => [...current, ...accepted]);
+    if (error) setPhotoError(error);
+  }
+
+  function removePhoto(id: string) {
+    setPhotoError("");
+    setPhotos((current) => {
+      const photo = current.find((item) => item.id === id);
+      if (photo?.kind === "new") URL.revokeObjectURL(photo.preview);
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
+  /** Moves a photo one place earlier (-1) or later (+1). */
+  function movePhoto(id: string, step: -1 | 1) {
+    setPhotos((current) => {
+      const from = current.findIndex((item) => item.id === id);
+      const to = from + step;
+      if (from < 0 || to < 0 || to >= current.length) return current;
+      const next = [...current];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  }
 
   const mainCategoryId = deepestChoice(levels);
   const extraCategoryId = deepestChoice(extraLevels);
@@ -563,11 +642,14 @@ export function ProductForm({
         ]),
       ) as ProductTranslations,
     };
+    // Photos: the new files are sent in the order they have in the list; when
+    // editing, `imageOrder` says where each saved and each new photo goes.
+    const newPhotos = photos.filter((photo): photo is Extract<PhotoItem, { kind: "new" }> => photo.kind === "new");
+    let nextNew = 0;
+    const imageOrder = photos.map((photo) => (photo.kind === "existing" ? `keep:${photo.url}` : `new:${nextNew++}`));
     const requestBody = new FormData();
-    requestBody.set("product", JSON.stringify(product));
-    for (const entry of formData.getAll("photos")) {
-      if (entry instanceof File && entry.size > 0) requestBody.append("photos", entry);
-    }
+    requestBody.set("product", JSON.stringify(initialProduct ? { ...product, imageOrder } : product));
+    for (const photo of newPhotos) requestBody.append("photos", photo.file);
     try {
       const response = await fetch(
         initialProduct
@@ -610,6 +692,18 @@ export function ProductForm({
           `/admin/prodotti/${encodeURIComponent(product.referenceCode)}/modifica`,
         );
       }
+      for (const photo of newPhotos) URL.revokeObjectURL(photo.preview);
+      if (initialProduct) {
+        // The new photos now have their own address: read the saved list back.
+        const reference = product.referenceCode || savedReference;
+        const fresh = (await fetch(`/api/admin/products/${encodeURIComponent(reference)}`)
+          .then((response) => (response.ok ? response.json() : null))
+          .catch(() => null)) as { images?: string[] } | null;
+        setPhotos(savedPhotos(fresh?.images ?? []));
+      } else {
+        setPhotos([]);
+      }
+      setPhotoError("");
       if (!initialProduct) {
         form.reset();
         setLevels(["", "", ""]);
@@ -964,22 +1058,53 @@ export function ProductForm({
         <aside className="form-side">
           <section className="admin-card form-card">
             <h2>{t("admin.form.photos")}</h2>
-            {initialProduct?.images.map((image) => (
-              <a key={image} href={image} target="_blank" rel="noreferrer">
-                {image.split("/").at(-1)}
-              </a>
-            ))}
-            <label className="upload">
-              <Icon name="upload" size={26} />
-              <b>{t("admin.form.choosePhotos")}</b>
-              <span>{t("admin.form.photoHint")}</span>
-              <input
-                type="file"
-                name="photos"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-              />
-            </label>
+            <p className="photo-count">
+              {t("admin.form.photosCount").replace("{n}", String(photos.length)).replace("{max}", String(productMaxImages))}
+            </p>
+            {photos.length > 0 && (
+              <ol className="photo-grid">
+                {photos.map((photo, index) => (
+                  <li key={photo.id} className="photo-tile">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local previews (blob:) and uploaded files */}
+                    <img src={photoSrc(photo)} alt={t("admin.form.photoNumber").replace("{n}", String(index + 1))} />
+                    {index === 0 && <span className="photo-badge">{t("admin.form.photoMain")}</span>}
+                    {photo.kind === "new" && <span className="photo-badge is-new">{t("admin.form.photoNew")}</span>}
+                    <div className="photo-actions">
+                      <button type="button" onClick={() => movePhoto(photo.id, -1)} disabled={index === 0} aria-label={t("admin.form.photoMoveLeft")}>
+                        ‹
+                      </button>
+                      <button type="button" className="is-remove" onClick={() => removePhoto(photo.id)} aria-label={t("admin.form.photoRemove")}>
+                        ×
+                      </button>
+                      <button type="button" onClick={() => movePhoto(photo.id, 1)} disabled={index === photos.length - 1} aria-label={t("admin.form.photoMoveRight")}>
+                        ›
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {photos.length > 1 && <p className="settings-help">{t("admin.form.photosOrderHint")}</p>}
+            {photos.length < productMaxImages ? (
+              <label className="upload">
+                <Icon name="upload" size={26} />
+                <b>{t(photos.length ? "admin.form.addPhotos" : "admin.form.choosePhotos")}</b>
+                <span>{t("admin.form.photoHint")}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={(event) => {
+                    addPhotos(event.currentTarget.files);
+                    // Lets the same file be chosen again after removing it.
+                    event.currentTarget.value = "";
+                  }}
+                />
+              </label>
+            ) : (
+              <p className="photo-full" role="note">{t("admin.form.photosFull")}</p>
+            )}
+            {photoError && <p className="field-error" role="alert">{photoError}</p>}
           </section>
           <section className="admin-card form-card">
             <h2>{t("admin.form.state")}</h2>
