@@ -153,6 +153,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "product_not_found" }, { status: 404 });
     }
+    // The real cause goes to the server log (Hostinger), never to the browser.
+    console.error("product_save_failed", { action: "update", error });
     return NextResponse.json({ error: "product_save_failed" }, { status: 500 });
   }
 }

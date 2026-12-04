@@ -42,9 +42,6 @@ export default async function EditProductPage({
           </Link>
         }
       />
-      <p className="database-banner" role="status">
-        {translate(locale, "admin.database.configured")}
-      </p>
       <ProductForm
         key={product.referenceCode}
         databaseConfigured

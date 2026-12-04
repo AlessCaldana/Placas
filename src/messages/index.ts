@@ -504,7 +504,7 @@ const copy = {
     "admin.database.connected":
       "Catalogo collegato al database.",
     "admin.database.unavailable":
-      "Database non raggiungibile. Verifica DATABASE_URL.",
+      "Non riesco a leggere i dati in questo momento. Ricarica la pagina tra qualche minuto; se continua, avvisa l’amministratore.",
     "admin.newProduct.title": "Nuovo prodotto",
     "admin.newProduct.subtitle":
       "Inserisci le informazioni: potrai modificarle in qualsiasi momento.",
@@ -599,7 +599,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "La prima foto è quella principale, che si vede nel catalogo. Usa ‹ › per cambiare l’ordine.",
     "admin.form.imageTooLarge": "Ogni immagine deve pesare al massimo 5 MB.",
-    "admin.form.requestTooLarge": "La richiesta supera il limite di caricamento.",
+    "admin.form.requestTooLarge": "Le foto sono troppo pesanti da inviare tutte insieme. Aggiungine meno alla volta e salva di nuovo.",
+
+    "admin.form.sessionExpired": "La sessione è scaduta. Apri il pannello in un’altra scheda, accedi e poi torna qui a salvare: quello che hai scritto resta in questa pagina.",
+
+    "admin.form.serverBusy": "Il server non risponde in questo momento, forse per un aggiornamento in corso. Aspetta un paio di minuti e salva di nuovo.",
+
+    "admin.form.networkError": "La connessione si è interrotta durante il salvataggio. Controlla internet e salva di nuovo.",
+
+    "admin.form.productGone": "Questo prodotto non esiste più (forse è stato eliminato). Torna all’elenco dei prodotti.",
+
+    "admin.form.errorCode": "Codice dell’errore",
+
+    "admin.form.photosPreparing": "Preparazione delle foto…",
     "admin.form.invalidImageType": "Usa immagini JPG, PNG o WebP.",
     "admin.form.state": "Stato",
     "admin.form.draftHint": "Salvato ma non visibile",
@@ -624,7 +636,7 @@ const copy = {
     "admin.form.quantityInvalid": "Inserisci una quantità intera pari o superiore a zero.",
     "admin.form.referenceInUse": "Questo codice di riferimento è già in uso.",
     "admin.form.saveFailed":
-      "Non è stato possibile salvare il prodotto. Verifica la connessione al database.",
+      "Il prodotto non è stato salvato per un errore del server. Riprova; se succede ancora, manda all’amministratore il codice qui sotto.",
     "admin.form.saveSuccess": "Prodotto salvato.",
     "admin.comingSoon": "In arrivo",
     "admin.sales.title": "Vendite",
@@ -1531,7 +1543,7 @@ const copy = {
     "admin.database.connected":
       "Catálogo conectado a la base de datos.",
     "admin.database.unavailable":
-      "No se puede acceder a la base de datos. Revisa DATABASE_URL.",
+      "No puedo leer los datos en este momento. Recarga la página en unos minutos; si sigue pasando, avisa al administrador.",
     "admin.newProduct.title": "Nuevo producto",
     "admin.newProduct.subtitle":
       "Introduce los datos; podrás modificarlos cuando quieras.",
@@ -1626,7 +1638,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "La primera foto es la principal, la que se ve en el catálogo. Usa ‹ › para cambiar el orden.",
     "admin.form.imageTooLarge": "Cada imagen puede pesar como máximo 5 MB.",
-    "admin.form.requestTooLarge": "La solicitud supera el límite de carga.",
+    "admin.form.requestTooLarge": "Las fotos pesan demasiado para enviarlas todas juntas. Añade menos de una vez y guarda de nuevo.",
+
+    "admin.form.sessionExpired": "La sesión ha caducado. Abre el panel en otra pestaña, inicia sesión y vuelve aquí a guardar: lo que has escrito sigue en esta página.",
+
+    "admin.form.serverBusy": "El servidor no responde en este momento, quizá por una actualización en curso. Espera un par de minutos y guarda de nuevo.",
+
+    "admin.form.networkError": "La conexión se cortó mientras se guardaba. Revisa internet y guarda de nuevo.",
+
+    "admin.form.productGone": "Este producto ya no existe (quizá se eliminó). Vuelve a la lista de productos.",
+
+    "admin.form.errorCode": "Código del error",
+
+    "admin.form.photosPreparing": "Preparando las fotos…",
     "admin.form.invalidImageType": "Usa imágenes JPG, PNG o WebP.",
     "admin.form.state": "Estado",
     "admin.form.draftHint": "Guardado, pero no visible",
@@ -1651,7 +1675,7 @@ const copy = {
     "admin.form.quantityInvalid": "Introduce una cantidad entera igual o mayor que cero.",
     "admin.form.referenceInUse": "Ese código de referencia ya está en uso.",
     "admin.form.saveFailed":
-      "No se pudo guardar el producto. Revisa la conexión con la base de datos.",
+      "El producto no se ha guardado por un error del servidor. Inténtalo de nuevo; si vuelve a pasar, envía al administrador el código de abajo.",
     "admin.form.saveSuccess": "Producto guardado.",
     "admin.comingSoon": "Próximamente",
     "admin.sales.title": "Ventas",
@@ -2560,7 +2584,7 @@ const copy = {
       "Base de données non configurée : affichage des données de démonstration.",
     "admin.database.connected":
       "Catalogue connecté à la base de données.",
-    "admin.database.unavailable": "Base de données inaccessible. Vérifiez DATABASE_URL.",
+    "admin.database.unavailable": "Impossible de lire les données pour le moment. Rechargez la page dans quelques minutes ; si cela continue, prévenez l’administrateur.",
     "admin.newProduct.title": "Nouveau produit",
     "admin.newProduct.subtitle":
       "Saisissez les informations ; vous pourrez les modifier à tout moment.",
@@ -2655,7 +2679,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "La première photo est la principale, celle du catalogue. Utilisez ‹ › pour changer l’ordre.",
     "admin.form.imageTooLarge": "Chaque image peut peser jusqu'à 5 Mo.",
-    "admin.form.requestTooLarge": "La requête dépasse la limite d'envoi.",
+    "admin.form.requestTooLarge": "Les photos sont trop lourdes pour être envoyées toutes ensemble. Ajoutez-en moins à la fois et enregistrez de nouveau.",
+
+    "admin.form.sessionExpired": "La session a expiré. Ouvrez le panneau dans un autre onglet, connectez-vous puis revenez ici pour enregistrer : ce que vous avez saisi reste sur cette page.",
+
+    "admin.form.serverBusy": "Le serveur ne répond pas pour le moment, peut-être à cause d’une mise à jour en cours. Attendez quelques minutes et enregistrez de nouveau.",
+
+    "admin.form.networkError": "La connexion a été interrompue pendant l’enregistrement. Vérifiez internet et enregistrez de nouveau.",
+
+    "admin.form.productGone": "Ce produit n’existe plus (il a peut-être été supprimé). Revenez à la liste des produits.",
+
+    "admin.form.errorCode": "Code de l’erreur",
+
+    "admin.form.photosPreparing": "Préparation des photos…",
     "admin.form.invalidImageType": "Utilisez des images JPG, PNG ou WebP.",
     "admin.form.state": "Statut",
     "admin.form.draftHint": "Enregistré mais invisible",
@@ -2680,7 +2716,7 @@ const copy = {
     "admin.form.quantityInvalid": "Saisissez une quantité entière supérieure ou égale à zéro.",
     "admin.form.referenceInUse": "Ce code de référence est déjà utilisé.",
     "admin.form.saveFailed":
-      "Impossible d'enregistrer le produit. Vérifiez la connexion à la base de données.",
+      "Le produit n’a pas été enregistré à cause d’une erreur du serveur. Réessayez ; si cela se reproduit, envoyez à l’administrateur le code ci-dessous.",
     "admin.form.saveSuccess": "Produit enregistré.",
     "admin.comingSoon": "Bientôt disponible",
     "admin.sales.title": "Ventes",
@@ -3586,7 +3622,7 @@ const copy = {
     "admin.database.demoData": "Database not configured: showing demo data.",
     "admin.database.connected":
       "Catalog connected to the database.",
-    "admin.database.unavailable": "The database is unreachable. Check DATABASE_URL.",
+    "admin.database.unavailable": "The data can’t be read right now. Reload the page in a few minutes; if it keeps happening, tell the administrator.",
     "admin.newProduct.title": "New product",
     "admin.newProduct.subtitle": "Enter the details; you can change them at any time.",
     "admin.newProduct.back": "Back to products",
@@ -3679,7 +3715,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "The first photo is the main one, shown in the catalogue. Use ‹ › to change the order.",
     "admin.form.imageTooLarge": "Each image can be up to 5 MB.",
-    "admin.form.requestTooLarge": "The upload request exceeds the allowed size.",
+    "admin.form.requestTooLarge": "The photos are too heavy to send all at once. Add fewer at a time and save again.",
+
+    "admin.form.sessionExpired": "Your session has expired. Open the panel in another tab, sign in, then come back here to save: what you typed is still on this page.",
+
+    "admin.form.serverBusy": "The server isn’t answering right now, maybe because of an update in progress. Wait a couple of minutes and save again.",
+
+    "admin.form.networkError": "The connection dropped while saving. Check your internet and save again.",
+
+    "admin.form.productGone": "This product no longer exists (it may have been deleted). Go back to the product list.",
+
+    "admin.form.errorCode": "Error code",
+
+    "admin.form.photosPreparing": "Preparing the photos…",
     "admin.form.invalidImageType": "Use JPG, PNG, or WebP images.",
     "admin.form.state": "Status",
     "admin.form.draftHint": "Saved but not visible",
@@ -3704,7 +3752,7 @@ const copy = {
     "admin.form.quantityInvalid": "Enter a whole number that is zero or greater.",
     "admin.form.referenceInUse": "That reference code is already in use.",
     "admin.form.saveFailed":
-      "The product could not be saved. Check the database connection.",
+      "The product was not saved because of a server error. Try again; if it happens again, send the administrator the code below.",
     "admin.form.saveSuccess": "Product saved.",
     "admin.comingSoon": "Coming soon",
     "admin.sales.title": "Sales",
@@ -4605,7 +4653,7 @@ const copy = {
     "admin.products.sortColumn": "Sorteren op {column}",
     "admin.database.demoData": "Database niet ingesteld: voorbeeldgegevens worden getoond.",
     "admin.database.connected": "Catalogus verbonden met de database.",
-    "admin.database.unavailable": "De database is niet bereikbaar. Controleer DATABASE_URL.",
+    "admin.database.unavailable": "De gegevens kunnen nu niet worden gelezen. Laad de pagina over een paar minuten opnieuw; blijft het gebeuren, waarschuw dan de beheerder.",
     "admin.newProduct.title": "Nieuw product",
     "admin.newProduct.subtitle": "Vul de gegevens in; je kunt ze altijd wijzigen.",
     "admin.newProduct.back": "Terug naar producten",
@@ -4697,7 +4745,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "De eerste foto is de hoofdfoto die in de catalogus staat. Gebruik ‹ › om de volgorde te wijzigen.",
     "admin.form.imageTooLarge": "Elke afbeelding mag maximaal 5 MB zijn.",
-    "admin.form.requestTooLarge": "De upload is groter dan toegestaan.",
+    "admin.form.requestTooLarge": "De foto's zijn te zwaar om allemaal tegelijk te versturen. Voeg er minder tegelijk toe en sla opnieuw op.",
+
+    "admin.form.sessionExpired": "Je sessie is verlopen. Open het paneel in een ander tabblad, meld je aan en kom hier terug om op te slaan: wat je hebt getypt staat nog op deze pagina.",
+
+    "admin.form.serverBusy": "De server reageert op dit moment niet, misschien door een update die bezig is. Wacht een paar minuten en sla opnieuw op.",
+
+    "admin.form.networkError": "De verbinding viel weg tijdens het opslaan. Controleer je internet en sla opnieuw op.",
+
+    "admin.form.productGone": "Dit product bestaat niet meer (misschien is het verwijderd). Ga terug naar de productlijst.",
+
+    "admin.form.errorCode": "Foutcode",
+
+    "admin.form.photosPreparing": "Foto's voorbereiden…",
     "admin.form.invalidImageType": "Gebruik JPG-, PNG- of WebP-afbeeldingen.",
     "admin.form.state": "Status",
     "admin.form.draftHint": "Opgeslagen maar niet zichtbaar",
@@ -4719,7 +4779,7 @@ const copy = {
     "admin.form.sizeTooLong": "De afmeting mag niet langer zijn dan 80 tekens.",
     "admin.form.quantityInvalid": "Voer een geheel getal in dat nul of groter is.",
     "admin.form.referenceInUse": "Deze referentiecode is al in gebruik.",
-    "admin.form.saveFailed": "Het product kon niet worden opgeslagen. Controleer de databaseverbinding.",
+    "admin.form.saveFailed": "Het product is niet opgeslagen door een serverfout. Probeer het opnieuw; gebeurt het weer, stuur de beheerder dan de code hieronder.",
     "admin.form.saveSuccess": "Product opgeslagen.",
     "admin.comingSoon": "Binnenkort beschikbaar",
     "admin.sales.title": "Verkoop",
@@ -5622,7 +5682,7 @@ const copy = {
     "admin.database.demoData": "Datenbank nicht eingerichtet: Es werden Beispieldaten angezeigt.",
     "admin.database.connected":
       "Katalog mit der Datenbank verbunden.",
-    "admin.database.unavailable": "Die Datenbank ist nicht erreichbar. Prüfe DATABASE_URL.",
+    "admin.database.unavailable": "Die Daten können gerade nicht gelesen werden. Lade die Seite in ein paar Minuten neu; passiert es weiter, sag dem Administrator Bescheid.",
     "admin.newProduct.title": "Neues Produkt",
     "admin.newProduct.subtitle": "Gib die Daten ein; du kannst sie jederzeit ändern.",
     "admin.newProduct.back": "Zurück zu den Produkten",
@@ -5715,7 +5775,19 @@ const copy = {
 
     "admin.form.photosOrderHint": "Das erste Foto ist das Hauptfoto im Katalog. Mit ‹ › änderst du die Reihenfolge.",
     "admin.form.imageTooLarge": "Jedes Bild darf höchstens 5 MB groß sein.",
-    "admin.form.requestTooLarge": "Der Upload überschreitet die zulässige Größe.",
+    "admin.form.requestTooLarge": "Die Fotos sind zu groß, um alle auf einmal gesendet zu werden. Füge weniger auf einmal hinzu und speichere erneut.",
+
+    "admin.form.sessionExpired": "Deine Sitzung ist abgelaufen. Öffne das Panel in einem anderen Tab, melde dich an und komm dann zum Speichern hierher zurück: Deine Eingaben bleiben auf dieser Seite.",
+
+    "admin.form.serverBusy": "Der Server antwortet gerade nicht, vielleicht wegen eines laufenden Updates. Warte ein paar Minuten und speichere erneut.",
+
+    "admin.form.networkError": "Die Verbindung ist beim Speichern abgebrochen. Prüfe dein Internet und speichere erneut.",
+
+    "admin.form.productGone": "Dieses Produkt gibt es nicht mehr (vielleicht wurde es gelöscht). Geh zurück zur Produktliste.",
+
+    "admin.form.errorCode": "Fehlercode",
+
+    "admin.form.photosPreparing": "Fotos werden vorbereitet…",
     "admin.form.invalidImageType": "Verwende Bilder im Format JPG, PNG oder WebP.",
     "admin.form.state": "Status",
     "admin.form.draftHint": "Gespeichert, aber nicht sichtbar",
@@ -5740,7 +5812,7 @@ const copy = {
     "admin.form.quantityInvalid": "Gib eine ganze Zahl ein, die null oder größer ist.",
     "admin.form.referenceInUse": "Diese Artikelnummer wird bereits verwendet.",
     "admin.form.saveFailed":
-      "Das Produkt konnte nicht gespeichert werden. Prüfe die Verbindung zur Datenbank.",
+      "Das Produkt wurde wegen eines Serverfehlers nicht gespeichert. Versuche es erneut; passiert es wieder, schick dem Administrator den Code unten.",
     "admin.form.saveSuccess": "Produkt gespeichert.",
     "admin.comingSoon": "Demnächst verfügbar",
     "admin.sales.title": "Verkäufe",

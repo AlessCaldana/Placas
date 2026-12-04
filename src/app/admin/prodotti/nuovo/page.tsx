@@ -32,13 +32,8 @@ export default async function NewProductPage() {
           </Link>
         }
       />
-      {databaseConfigured ? (
-        <p className="database-banner" role="status">
-          {translate(locale, "admin.database.configured")}
-        </p>
-      ) : (
-        <PreviewBanner saving />
-      )}
+      {/* Only the demo mode (no database) is announced; normally nothing technical is shown. */}
+      {!databaseConfigured && <PreviewBanner saving />}
         <ProductForm
           databaseConfigured={databaseConfigured}
           initialDatabaseCategories={initialDatabaseCategories}

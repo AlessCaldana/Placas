@@ -97,6 +97,8 @@ export async function POST(request: Request) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "reference_in_use" }, { status: 409 });
     }
+    // The real cause goes to the server log (Hostinger), never to the browser.
+    console.error("product_save_failed", { action: "create", error });
     return NextResponse.json({ error: "product_save_failed" }, { status: 500 });
   }
 }

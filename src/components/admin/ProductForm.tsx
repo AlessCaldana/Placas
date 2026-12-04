@@ -27,6 +27,8 @@ import {
 import { cascadeFor, childrenOf, deepestChoice } from "@/lib/category-navigation";
 import type { AdminProductDetails } from "@/lib/services/products";
 import { productMaxImages } from "@/lib/validators/product";
+import { PHOTO_MAX_INPUT_BYTES, shrinkPhoto } from "@/lib/photo-resize";
+import { productSaveErrorKey, productSaveNetworkErrorKey } from "./product-save-errors";
 import type { AdminCategory } from "@/lib/services/categories";
 import {
   composeProductSize,
@@ -74,7 +76,8 @@ type PhotoItem =
   | { id: string; kind: "existing"; url: string }
   | { id: string; kind: "new"; file: File; preview: string };
 
-// Same limits as the server (src/lib/product-images.ts).
+// Same limits as the server (src/lib/product-images.ts): after shrinking, each
+// photo must stay within 5 MB (in practice they end up around 300–600 KB).
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
@@ -276,6 +279,8 @@ export function ProductForm({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saveError, setSaveError] = useState("");
+  // Technical code shown small under the error ("product_save_failed · 500"), to pass on to the administrator.
+  const [saveErrorCode, setSaveErrorCode] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deleteError, setDeleteError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -296,6 +301,8 @@ export function ProductForm({
   // Photos of the product (up to productMaxImages), in order: the first is the main one.
   const [photos, setPhotos] = useState<PhotoItem[]>(() => savedPhotos(initialProduct?.images ?? []));
   const [photoError, setPhotoError] = useState("");
+  // True while chosen photos are being shrunk: saving waits for it.
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const photoCounter = useRef(0);
   // Latest list, for releasing the previews when the form goes away.
   const photosRef = useRef(photos);
@@ -323,27 +330,46 @@ export function ProductForm({
     [],
   );
 
-  /** Adds the chosen files after the current photos, up to productMaxImages. */
-  function addPhotos(files: FileList | null) {
-    if (!files?.length) return;
+  /**
+   * Adds the chosen files after the current photos, up to productMaxImages. Big
+   * photos (straight from a phone) are shrunk here first, so the upload stays light.
+   */
+  async function addPhotos(fileList: FileList | null) {
+    const files = Array.from(fileList ?? []);
+    if (!files.length) return;
     setPhotoError("");
-    const accepted: PhotoItem[] = [];
+    const room = productMaxImages - photos.length;
+    if (room <= 0) return;
     let error = "";
-    for (const file of Array.from(files)) {
+    const chosen: File[] = [];
+    for (const file of files) {
       if (!PHOTO_TYPES.includes(file.type)) {
         error = t("admin.form.invalidImageType");
         continue;
       }
-      if (file.size <= 0 || file.size > MAX_PHOTO_BYTES) {
+      if (file.size <= 0 || file.size > PHOTO_MAX_INPUT_BYTES) {
         error = t("admin.form.imageTooLarge");
         continue;
       }
       // Full: the "already 8 photos" note replaces the add button, no error needed.
-      if (photos.length + accepted.length >= productMaxImages) break;
-      photoCounter.current += 1;
-      accepted.push({ id: `new-${photoCounter.current}`, kind: "new", file, preview: URL.createObjectURL(file) });
+      if (chosen.length >= room) break;
+      chosen.push(file);
     }
-    if (accepted.length) setPhotos((current) => [...current, ...accepted]);
+    if (chosen.length) {
+      setPreparingPhotos(true);
+      const accepted: PhotoItem[] = [];
+      for (const original of chosen) {
+        const file = await shrinkPhoto(original);
+        if (file.size > MAX_PHOTO_BYTES) {
+          error = t("admin.form.imageTooLarge");
+          continue;
+        }
+        photoCounter.current += 1;
+        accepted.push({ id: `new-${photoCounter.current}`, kind: "new", file, preview: URL.createObjectURL(file) });
+      }
+      setPreparingPhotos(false);
+      if (accepted.length) setPhotos((current) => [...current, ...accepted].slice(0, productMaxImages));
+    }
     if (error) setPhotoError(error);
   }
 
@@ -555,6 +581,7 @@ export function ProductForm({
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaveError("");
+    setSaveErrorCode("");
     setSaveMessage("");
     setFieldErrors({});
 
@@ -650,6 +677,7 @@ export function ProductForm({
     const requestBody = new FormData();
     requestBody.set("product", JSON.stringify(initialProduct ? { ...product, imageOrder } : product));
     for (const photo of newPhotos) requestBody.append("photos", photo.file);
+    let answered = false;
     try {
       const response = await fetch(
         initialProduct
@@ -659,27 +687,11 @@ export function ProductForm({
         method: initialProduct ? "PUT" : "POST",
         body: requestBody,
       });
+      answered = true;
       const result = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
-        const messageKey =
-          result.error === "reference_in_use"
-            ? "admin.form.referenceInUse"
-            : result.error === "invalid_product"
-              ? "admin.form.invalidProduct"
-              : result.error === "database_not_configured"
-                ? "admin.form.databaseNotConfigured"
-                : result.error === "too_many_images"
-                  ? "admin.form.tooManyImages"
-                  : result.error === "image_too_large"
-                    ? "admin.form.imageTooLarge"
-                    : result.error === "invalid_image_type"
-                      ? "admin.form.invalidImageType"
-                      : result.error === "request_too_large"
-                        ? "admin.form.requestTooLarge"
-                        : result.error === "category_not_found"
-                          ? "admin.form.categoryNotFound"
-                          : "admin.form.saveFailed";
-        setSaveError(t(messageKey));
+        setSaveError(t(productSaveErrorKey(response.status, result.error)));
+        setSaveErrorCode(`${result.error ?? "http"} · ${response.status}`);
         return;
       }
 
@@ -715,7 +727,9 @@ export function ProductForm({
       }
       setSaveMessage(t("admin.form.saveSuccess"));
     } catch {
-      setSaveError(t("admin.form.saveFailed"));
+      // No answer at all: the connection dropped (or the upload was cut off).
+      setSaveError(t(answered ? "admin.form.saveFailed" : productSaveNetworkErrorKey));
+      setSaveErrorCode(answered ? "client" : "network");
     } finally {
       setSaving(false);
     }
@@ -1094,16 +1108,20 @@ export function ProductForm({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
+                  disabled={preparingPhotos}
                   onChange={(event) => {
-                    addPhotos(event.currentTarget.files);
-                    // Lets the same file be chosen again after removing it.
-                    event.currentTarget.value = "";
+                    const input = event.currentTarget;
+                    void addPhotos(input.files).finally(() => {
+                      // Lets the same file be chosen again after removing it.
+                      input.value = "";
+                    });
                   }}
                 />
               </label>
             ) : (
               <p className="photo-full" role="note">{t("admin.form.photosFull")}</p>
             )}
+            {preparingPhotos && <p className="photo-preparing" role="status">{t("admin.form.photosPreparing")}</p>}
             {photoError && <p className="field-error" role="alert">{photoError}</p>}
           </section>
           <section className="admin-card form-card">
@@ -1151,6 +1169,11 @@ export function ProductForm({
           {saveError && (
             <p className="field-error" role="alert">
               {saveError}
+              {saveErrorCode && (
+                <small className="error-code">
+                  {t("admin.form.errorCode")}: <code>{saveErrorCode}</code>
+                </small>
+              )}
             </p>
           )}
           {saveMessage && (
@@ -1166,7 +1189,7 @@ export function ProductForm({
           <button
             type="submit"
             className="btn btn-gold"
-            disabled={!databaseConfigured || saving}
+            disabled={!databaseConfigured || saving || preparingPhotos}
           >
             {t(saving ? "admin.form.saving" : initialProduct ? "admin.products.edit" : "admin.form.save")}
           </button>

@@ -3460,3 +3460,19 @@ a.dashboard-task > svg {
   background: var(--a70-mustard-tint);
   font-size: 13px;
 }
+.photo-preparing {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Technical code under an error message, to send to the administrator. */
+.error-code {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.error-code code {
+  font-size: 12px;
+}
